@@ -49,6 +49,7 @@ from ..mpc import Switcher, YangMPC
 from .autopilot import BankToTurnAutopilot
 from .camera import XPCamera
 from .gating import MeasurementGate, rate_limit
+from ..los_estimator import LOSRateDKF
 from .common import add_profile_arg, jeep_speed_target, Recorder, output_dir, save_json, setup, wait_for_jeep
 from .xp_link import import_senior, place_relative_to_jeep
 
@@ -329,6 +330,9 @@ def main(argv=None):
     fov_check = enhanced and lost_cfg.get("truth_fov_check", True)
     gate = (MeasurementGate.from_config(xp.get("gate")) if lost_handling and not args.no_gate
             and xp.get("gate", {}).get("enabled", True) else None)
+    # 改進 1（Yan 2025）：視線角 + DKF → 視線角速率。階段 1 只估測與記錄，不影響控制命令
+    lcfg = xp.get("los_dkf", {})
+    los_dkf = LOSRateDKF.from_config(lcfg) if lcfg.get("enabled", True) else None
     gcfg = xp.get("gimbal", {})
     if enhanced and not args.gimbal_unlimited and gcfg.get("rate_limit_dps"):
         g_rate_max = math.radians(gcfg["rate_limit_dps"])
@@ -501,6 +505,7 @@ def main(argv=None):
     u2 = v2 = u3 = v3 = g1 = np.nan
     meas_valid, predicted = 0, 0
     gate_reject, gate_angle = 0, float("nan")
+    los_meas = float("nan")            # 這個 MPC 週期採用的量測視線方位角（rad，世界座標）
     g_rate = [0.0, 0.0]               # 雲台實際角速度（經過轉速、角加速度限制）
     if lost_handling:
         # 起始時雲台已對準吉普車（目標在畫面中心）：用它當 s2 的初值，第一次偵測前的推算才有正確的起點
@@ -550,6 +555,8 @@ def main(argv=None):
                 last_mpc_t = now
                 # ---------- 1. 量測
                 meas, C_cap, psi_cap = None, C_H, st.psi
+                t_cap = now                      # 量測的拍攝時間（真值模式 = 現在；YOLO = 影像時間戳）
+                los_meas = float("nan")
                 if args.measure == "truth":
                     ok_meas = depth > 0 and (not fov_check or cam.in_image(ut1, vt1))
                     if ok_meas:
@@ -568,6 +575,7 @@ def main(argv=None):
                         if hist is not None:
                             C_cap, psi_cap = hist[1], hist[2]
                         meas = cam.to_centered(res.raw_center_x, res.raw_center_y)
+                        t_cap = float(res.timestamp)
                         last_meas_ts = res.timestamp
                 los_w = None
                 gate_reject, gate_angle = 0, float("nan")
@@ -595,6 +603,9 @@ def main(argv=None):
                         s2_last = (u2, v2)
                     u2, v2 = s2_last
                     los_w = geo.rot_z(psi_cap) @ ray
+                    if los_dkf is not None:
+                        los_meas = geo.los_angles(los_w)[0]
+                        los_dkf.update(los_meas, t_cap)
                     last_meas_t = now
                     meas_valid, predicted = 1, 0
                 elif lost_handling:
@@ -695,6 +706,7 @@ def main(argv=None):
             link.controls(elev, ail, rud, thr)
 
             jy_, jr_, jp_ = ginfo["joints"]
+            los_est, losrate_est = los_dkf.predict(now) if los_dkf is not None else (np.nan, np.nan)
             rec.add(t=now, mpc_tick=int(mpc_tick), x=st.x, y=st.y, agl=st.agl, psi=st.psi,
                     heading=st.heading_deg, psi_rate=st.psi_rate,
                     psi_rate_coord=-9.81 * math.tan(math.radians(st.roll_deg)) / max(st.airspeed, 1.0),
@@ -711,7 +723,9 @@ def main(argv=None):
                     gate_reject=gate_reject if mpc_tick else np.nan, gate_angle=gate_angle if mpc_tick else np.nan,
                     joint_yaw=jy_, joint_roll=jr_, joint_pitch=jp_,
                     gimbal_sat=int(ginfo["saturated"]), gimbal_flip=int(ginfo["flipped"]),
-                    cam_roll=math.degrees(ginfo["cam_roll"]))
+                    cam_roll=math.degrees(ginfo["cam_roll"]),
+                    los_meas=los_meas if mpc_tick else np.nan, los_est=los_est, losrate_est=losrate_est,
+                    los_truth=math.atan2(st.jy - st.y, st.jx - st.x) if st.jeep_ok else np.nan)
             clock.sleep(tick - (clock.now() - now))
     except KeyboardInterrupt:
         print("\n[Yang X-Plane] 使用者中斷")
