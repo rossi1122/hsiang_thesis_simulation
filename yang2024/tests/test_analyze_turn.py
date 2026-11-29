@@ -92,3 +92,26 @@ def test_above_band_only_after_entering(tmp_path):
     assert r["above_band_s"] == pytest.approx(0.0, abs=1e-9)
     assert r["longest_loss_turn_s"] == pytest.approx(0.0, abs=1e-9)
     assert r["longest_loss_after_brake_s"] == pytest.approx(3.0, abs=0.05)
+
+
+def test_no_slow_curve_detected_by_heading(tmp_path):
+    """吉普車不減速、以 13 °/s 右轉 90°（大半徑曲線）：用航向變化找到轉彎。"""
+    import csv as _csv
+    dt = 0.02
+    t = np.arange(0, 50, dt)
+    v = 22.0
+    w = np.where((t >= 18) & (t < 18 + 90 / 13), -math.radians(13), 0.0)
+    h = math.pi / 2 + np.cumsum(w) * dt
+    jx = np.cumsum(v * np.cos(h)) * dt
+    jy = np.cumsum(v * np.sin(h)) * dt
+    R = np.interp(t, [0, 30, 50], [700, 300, 230])
+    p = tmp_path / "log.csv"
+    with open(p, "w", newline="") as f:
+        wr = _csv.writer(f)
+        wr.writerow(["t", "jx", "jy", "R_truth", "meas_valid", "roll", "pan_rate_act"])
+        for row in zip(t + 1.79e9, jx, jy, R, np.ones_like(t), np.zeros_like(t), np.zeros_like(t)):
+            wr.writerow([f"{x:.6f}" for x in row])
+    r, _ = turn_metrics(load_log(p), band=(150, 300), after=5.0)
+    assert r["turn_kind"] == "no-slow curve"
+    assert r["t_brake"] == pytest.approx(18.0, abs=1.2)
+    assert r["jeep_v_min"] > 20.0

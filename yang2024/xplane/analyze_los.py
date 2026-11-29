@@ -21,7 +21,7 @@ import numpy as np
 
 from .. import geometry as geo
 from ..los_estimator import LOSRateDKF, los_azimuth_from_ideal
-from .analyze_turn import find_turn_window, jeep_speed, load_log, longest_run  # noqa: F401
+from .analyze_turn import find_turn_by_heading, find_turn_window, jeep_speed, load_log  # noqa: F401
 from .config import build, camera_f
 
 
@@ -62,6 +62,8 @@ def los_metrics(L, f, alpha, dkf_cfg, K=3.0, thr_dps=1.0, png_thr=0.05, name="")
     t = L["t"] - L["t"][0]
     v = jeep_speed(t, L["jx"], L["jy"])
     tb, tr, te, ts = find_turn_window(t, v)
+    if not math.isfinite(tb):                       # 不減速的曲線：用航向變化找轉彎
+        tb, tr, te = find_turn_by_heading(t, L["jx"], L["jy"], t_stop=ts)
     use = t <= min(ts, t[-1])
     qT, qdT = truth_rate(t, L)
     online = "losrate_est" in L and np.isfinite(L["losrate_est"]).any()
@@ -130,7 +132,8 @@ def table(results):
             continue
         cells = ["—" if not np.isfinite(x) else f"{x:.{nd}f}" for x in vals]
         fin = [x for x in vals if np.isfinite(x)]
-        lines.append(f"| {label} | " + " | ".join(cells) + f" | {np.mean(fin):.{nd}f} |" if fin else " | — |")
+        avg = f"{np.mean(fin):.{nd}f}" if fin else "—"
+        lines.append(f"| {label} | " + " | ".join(cells) + f" | {avg} |")
     return "\n".join(lines)
 
 

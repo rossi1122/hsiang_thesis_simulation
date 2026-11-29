@@ -106,6 +106,37 @@ def find_turn_window(t, v, v_cruise=None, deep=0.6, recover=0.9, back=0.95, afte
     return t_brake, t_recover, float(min(end, t[-1], t_stop)), t_stop
 
 
+def jeep_heading(t, jx, jy, span_s=2.0):
+    """吉普車航向（rad，連續）：用 ±span_s/2 的位移方向，避免速度雜訊。"""
+    h = np.full_like(t, np.nan)
+    for i in range(len(t)):
+        a = np.searchsorted(t, t[i] - span_s / 2)
+        b = min(len(t) - 1, np.searchsorted(t, t[i] + span_s / 2))
+        if b > a:
+            h[i] = math.atan2(jy[b] - jy[a], jx[b] - jx[a])
+    ok = np.isfinite(h)
+    h[ok] = np.unwrap(h[ok])
+    return h
+
+
+def find_turn_by_heading(t, jx, jy, rate_dps=3.0, after=5.0, t_stop=math.inf):
+    """不減速的大半徑轉彎（curve / noslow）：用吉普車航向變化率找轉彎。回傳 (t_start, t_done, t_end)。"""
+    h = jeep_heading(t, jx, jy)
+    rate = np.gradient(h, t)
+    turning = np.isfinite(rate) & (np.abs(rate) > math.radians(rate_dps)) & (t < t_stop)
+    if not turning.any():
+        return math.nan, math.nan, math.nan
+    idx = np.where(turning)[0]
+    i0 = idx[0]
+    # 第一段連續轉彎（中間斷 < 1 s 視為同一段）
+    i1 = i0
+    for k in idx[1:]:
+        if t[k] - t[i1] > 1.0:
+            break
+        i1 = k
+    return float(t[i0]), float(t[i1]), float(min(t[i1] + after, t[-1], t_stop))
+
+
 def time_where(t, mask):
     """mask 為 True 的總時間（每一筆資料代表到下一筆的時間）。"""
     if len(t) < 2:
@@ -131,6 +162,11 @@ def turn_metrics(log, band=(150.0, 300.0), after=5.0, name=""):
     t = log["t"] - log["t"][0]          # log 的 t 可能是電腦時鐘 → 改成從 0 開始
     v = jeep_speed(t, log["jx"], log["jy"])
     t_brake, t_rec, t_end, t_stop = find_turn_window(t, v, after=after)
+    turn_kind = "slow-down corner"
+    if not math.isfinite(t_brake):
+        # 吉普車沒有減速（大半徑曲線）→ 改用航向變化找轉彎；「開始減速」欄位就代表「開始轉彎」
+        t_brake, t_rec, t_end = find_turn_by_heading(t, log["jx"], log["jy"], after=after, t_stop=t_stop)
+        turn_kind = "no-slow curve" if math.isfinite(t_brake) else "none"
     R = log["R_truth"]
     valid = log["meas_valid"]
     roll = log["roll"]
@@ -147,7 +183,7 @@ def turn_metrics(log, band=(150.0, 300.0), after=5.0, name=""):
     above = win & (R > band[1]) & (t >= t_enter) if win.any() else win
     below = win & (R < band[0])
     out = dict(
-        name=name,
+        name=name, turn_kind=turn_kind,
         t_brake=t_brake, t_recover=t_rec, t_end=t_end, t_stop=None if math.isinf(t_stop) else t_stop,
         jeep_v_min=float(np.nanmin(v[win])) if win.any() else math.nan,
         R_at_brake=float(R[win][0]) if win.any() else math.nan,
@@ -185,7 +221,7 @@ def _fmt(x, nd=1):
 
 
 def summary_table(results):
-    keys = [("t_brake", "吉普車開始減速 (s)"), ("R_at_brake", "開始減速時的距離 R (m)"),
+    keys = [("turn_kind", "轉彎型態"), ("t_brake", "吉普車開始減速／轉彎 (s)"), ("R_at_brake", "開始減速時的距離 R (m)"),
             ("jeep_v_min", "彎中最低車速 (m/s)"), ("post_brake_s", "減速後的資料長度 (s)"),
             ("out_of_band_s", "★指標一：轉彎時跑出 [150, 300] m 的時間 (s)"), ("below_band_s", "　其中 R < 150 m (s)"),
             ("above_band_s", "　其中進入後又 > 300 m (s)"), ("R_min", "最近距離 (m)"),
@@ -197,6 +233,9 @@ def summary_table(results):
     lines = [head, "|" + "---|" * (len(results) + 2)]
     for k, label in keys:
         vals = [r.get(k, math.nan) for r in results]
+        if k == "turn_kind":
+            lines.append(f"| {label} | " + " | ".join(str(x) for x in vals) + " | |")
+            continue
         if k.startswith("detection"):
             cells = [_fmt(100 * x) + "%" if x is not None and math.isfinite(x) else "—" for x in vals]
         else:
