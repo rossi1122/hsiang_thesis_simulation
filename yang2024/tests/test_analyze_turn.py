@@ -84,14 +84,15 @@ def test_above_band_only_after_entering(tmp_path):
     for r in data:
         t = float(r[it])
         r[iR] = f"{np.interp(t, [0, 42, 45, 55, 70], [700, 360, 120, 250, 250]):.4f}"   # 減速(40 s)時 R≈390
-        r[iv] = "0" if 58.0 <= t < 61.0 else "1"                                        # 出彎後跟丟 3 s
+        r[iv] = "0" if (50.0 <= t < 53.0) or (59.0 <= t < 64.0) else "1"   # 出彎後跟丟 3 s；減速 19 s 後（路的盡頭）再丟 5 s
     with open(p, "w", newline="") as f:
         _csv.writer(f).writerows([head] + data)
     r, _ = turn_metrics(load_log(p), band=(150, 300), after=5.0)
     assert r["R_at_brake"] > 300
     assert r["above_band_s"] == pytest.approx(0.0, abs=1e-9)
-    assert r["longest_loss_turn_s"] == pytest.approx(0.0, abs=1e-9)
-    assert r["longest_loss_after_brake_s"] == pytest.approx(3.0, abs=0.05)
+    assert r["longest_loss_turn_s"] == pytest.approx(3.0, abs=0.05)
+    assert r["longest_loss_after_brake_s"] == pytest.approx(3.0, abs=0.05)   # 減速後 18 s 內
+    assert r["longest_loss_run_s"] == pytest.approx(5.0, abs=0.05)           # 整段（含路的盡頭）
 
 
 def test_no_slow_curve_detected_by_heading(tmp_path):

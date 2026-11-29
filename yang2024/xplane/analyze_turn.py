@@ -2,7 +2,8 @@
 
 指標一：轉彎期間，距離 R 跑出追蹤範圍 [R_d, R_M]（尺度版 150–300 m）的時間
         （R < 150 全算；R > 300 只算飛機已進入範圍之後，減速時還在追近的那段不算）
-指標二：吉普車開始減速之後（到資料結束）的最長連續跟丟時間（meas_valid = 0；閘門擋掉的也算）
+指標二：吉普車開始減速之後 18 s 內的最長連續跟丟時間（meas_valid = 0；閘門擋掉的也算）
+        （18 s 之後吉普車開到右轉後那段路的盡頭、停車或開上草地，屬於場地限制，不納入）
 
 轉彎時間窗：吉普車開始減速 → 回到原速後再加 --after 秒；吉普車停車（< 1 m/s）之後的資料不採用。
 吉普車速度由真值位置 (jx, jy) 差分得到。
@@ -158,7 +159,7 @@ def longest_run(t, mask):
     return float(best)
 
 
-def turn_metrics(log, band=(150.0, 300.0), after=5.0, name=""):
+def turn_metrics(log, band=(150.0, 300.0), after=5.0, name="", post_max=18.0):
     t = log["t"] - log["t"][0]          # log 的 t 可能是電腦時鐘 → 改成從 0 開始
     v = jeep_speed(t, log["jx"], log["jy"])
     t_brake, t_rec, t_end, t_stop = find_turn_window(t, v, after=after)
@@ -172,8 +173,9 @@ def turn_metrics(log, band=(150.0, 300.0), after=5.0, name=""):
     roll = log["roll"]
     use = t <= min(t_stop, t[-1])
     win = use & (t >= t_brake) & (t <= t_end) if math.isfinite(t_brake) else np.zeros_like(use)
-    # 減速之後到資料結束（吉普車停車或 log 結束）：大坡度補救、跟丟多半發生在這段
-    post = use & (t >= t_brake) if math.isfinite(t_brake) else np.zeros_like(use)
+    # 減速之後最多 post_max 秒（2026-11-29：6 次實驗的長跟丟都從減速後 19–20 s 開始，
+    # 那時吉普車開到右轉後那段路的盡頭（停車或開上草地）→ 屬於場地限制，不納入評分）
+    post = use & (t >= t_brake) & (t <= t_brake + post_max) if math.isfinite(t_brake) else np.zeros_like(use)
     Rw = R[win]
     # 「太遠」只算飛機進入範圍之後：減速時飛機可能還在追近（例：減速時 R = 365 m），那不是被甩出去
     t_enter = math.nan
@@ -226,8 +228,8 @@ def summary_table(results):
             ("out_of_band_s", "★指標一：轉彎時跑出 [150, 300] m 的時間 (s)"), ("below_band_s", "　其中 R < 150 m (s)"),
             ("above_band_s", "　其中進入後又 > 300 m (s)"), ("R_min", "最近距離 (m)"),
             ("R_max_after_min", "之後被甩到最遠 (m)"),
-            ("longest_loss_after_brake_s", "★指標二：減速後最長連續跟丟 (s)"),
-            ("detection_after_brake", "減速後偵測率"), ("longest_loss_run_s", "整段實驗最長跟丟 (s)"),
+            ("longest_loss_after_brake_s", "★指標二：減速後 18 s 內最長連續跟丟 (s)"),
+            ("detection_after_brake", "減速後 18 s 內偵測率"), ("longest_loss_run_s", "整段實驗最長跟丟（含路的盡頭, s)"),
             ("max_bank_after_brake_deg", "減速後最大坡度 (°)")]
     head = "| 項目 | " + " | ".join(r["name"] for r in results) + " | 平均 ± 標準差 |"
     lines = [head, "|" + "---|" * (len(results) + 2)]
@@ -282,12 +284,14 @@ def main(argv=None):
     ap.add_argument("--names", nargs="*", help="每次實驗的名稱（預設 Run 1, Run 2, ...）")
     ap.add_argument("--band", nargs=2, type=float, default=[150.0, 300.0], metavar=("R_LOW", "R_HIGH"))
     ap.add_argument("--after", type=float, default=5.0, help="吉普車回到原速後再多算幾秒（預設 5）")
+    ap.add_argument("--post-max", type=float, default=18.0,
+                    help="指標二只看吉普車減速後幾秒內（預設 18 s：之後吉普車到路的盡頭，停車或開上草地）")
     ap.add_argument("--out", default="turn_metrics", help="輸出資料夾")
     a = ap.parse_args(argv)
     names = a.names or [f"Run {i + 1}" for i in range(len(a.runs))]
     results, series = [], []
     for p, n in zip(a.runs, names):
-        r, s = turn_metrics(load_log(p), band=tuple(a.band), after=a.after, name=n)
+        r, s = turn_metrics(load_log(p), band=tuple(a.band), after=a.after, name=n, post_max=a.post_max)
         r["source"] = str(p)
         results.append(r)
         series.append(s)
