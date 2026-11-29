@@ -572,6 +572,7 @@ def main(argv=None):
                 # ---------- 1. 量測
                 meas, C_cap, psi_cap = None, C_H, st.psi
                 t_cap = now                      # 量測的拍攝時間（真值模式 = 現在；YOLO = 影像時間戳）
+                det_px = (float("nan"), float("nan"))   # 這次的原始偵測像素（閘門擋掉的也記錄，方便事後檢查）
                 los_meas = float("nan")
                 if args.measure == "truth":
                     ok_meas = depth > 0 and (not fov_check or cam.in_image(ut1, vt1))
@@ -592,6 +593,7 @@ def main(argv=None):
                             C_cap, psi_cap = hist[1], hist[2]
                         meas = cam.to_centered(res.raw_center_x, res.raw_center_y)
                         t_cap = float(res.timestamp)
+                        det_px = (float(meas[0]), float(meas[1]))
                         last_meas_ts = res.timestamp
                 los_w = None
                 gate_reject, gate_angle = 0, float("nan")
@@ -749,6 +751,7 @@ def main(argv=None):
                     gimbal_sat=int(ginfo["saturated"]), gimbal_flip=int(ginfo["flipped"]),
                     cam_roll=math.degrees(ginfo["cam_roll"]),
                     los_meas=los_meas if mpc_tick else np.nan, los_est=los_est, losrate_est=losrate_est,
+                    det_u=det_px[0] if mpc_tick else np.nan, det_v=det_px[1] if mpc_tick else np.nan,
                     los_truth=math.atan2(st.jy - st.y, st.jx - st.x) if st.jeep_ok else np.nan)
             clock.sleep(tick - (clock.now() - now))
     except KeyboardInterrupt:
