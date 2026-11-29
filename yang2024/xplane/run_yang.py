@@ -288,6 +288,8 @@ def main(argv=None):
                     help="直接給吉普車實際速度 m/s（例如 20、25；覆寫 --vc）。要和 jeep 筆電的 --speed 一致")
     ap.add_argument("--start-dist", type=float, default=None,
                     help="飛機起始在吉普車正後方幾公尺（實際距離，例如 700；會自動用 far 起始）")
+    ap.add_argument("--los-predict", action="store_true",
+                    help="改進 1 階段 1b：跟丟時雲台與量測閘門改用 DKF 視線角速率推算目標方位（不改 MPC；預設關＝原版）")
     ap.add_argument("--no-gate", action="store_true",
                     help="關掉 YOLO 量測合理性檢查（預設改良版會開，見 gating.py）")
     ap.add_argument("--gimbal-unlimited", action="store_true",
@@ -332,13 +334,27 @@ def main(argv=None):
             and xp.get("gate", {}).get("enabled", True) else None)
     # 改進 1（Yan 2025）：視線角 + DKF → 視線角速率。階段 1 只估測與記錄，不影響控制命令
     lcfg = xp.get("los_dkf", {})
-    los_dkf = LOSRateDKF.from_config(lcfg) if lcfg.get("enabled", True) else None
+    los_dkf = LOSRateDKF.from_config(lcfg) if (lcfg.get("enabled", True) or args.los_predict) else None
+    los_predict = bool(args.los_predict and lost_handling and los_dkf is not None)
+    min_updates = int(lcfg.get("min_updates", 5))
+
+    def dkf_azimuth(t_now):
+        """DKF 推算的目標方位（rad）；濾波器還沒收斂則回傳 None。"""
+        if not los_predict or los_dkf.n_updates < min_updates:
+            return None
+        return los_dkf.predict(t_now)[0]
+
+    def with_azimuth(vec, az):
+        """保留 vec 的仰角（Eq. 10 推算），把方位換成 DKF 推算的 az。"""
+        _, el = geo.los_angles(vec)
+        return np.array([math.cos(el) * math.cos(az), math.cos(el) * math.sin(az), math.sin(el)])
     gcfg = xp.get("gimbal", {})
     if enhanced and not args.gimbal_unlimited and gcfg.get("rate_limit_dps"):
         g_rate_max = math.radians(gcfg["rate_limit_dps"])
         g_acc_max = math.radians(gcfg.get("acc_limit_dps2", 0.0))
     else:
         g_rate_max, g_acc_max = rate_max, 0.0
+    print(f"[設定] 改進 1b（跟丟時用視線角速率推算方位）：{'開' if los_predict else '關'}")
     print(f"[設定] 量測合理性檢查 {'開' if gate else '關'}；雲台轉速上限 {math.degrees(g_rate_max):.0f} °/s、"
           f"角加速度上限 {math.degrees(g_acc_max):.0f} °/s²{'（不限）' if not g_acc_max else ''}")
     print(f"[設定] {'改良版' if enhanced else 'Yang 2024 原版'}：雲台 {gimbal.mode}"
@@ -457,7 +473,7 @@ def main(argv=None):
                      else f"_vc{xp['scenario']['jeep_speed_paper']:g}")
         dist_tag = f"_d{args.start_dist:g}" if args.start_dist is not None else ""
         out = output_dir(xp, f"yang_{args.controller}_{args.measure}_{xp['scenario']['start']}"
-                             f"{dist_tag}{speed_tag}{'_enh' if enhanced else ''}")
+                             f"{dist_tag}{speed_tag}{'_enh' if enhanced else ''}{'_lospred' if args.los_predict else ''}")
     print(f"[Yang X-Plane] 紀錄存到 {out}")
 
     overlay = status = None
@@ -589,6 +605,9 @@ def main(argv=None):
                         du, dv = geo.image_model(u2p, v2p, st.psi_rate, V, alpha, f, z)
                         u2p, v2p = u2p + du * dt_m, v2p + dv * dt_m
                     los_p = geo.rot_z(st.psi) @ geo.ideal_ray_level(u2p, v2p, f, alpha)
+                    az_d = dkf_azimuth(now)
+                    if az_d is not None:          # 1b：預測方向的方位改用視線角速率推算（目標在動）
+                        los_p = with_azimuth(los_p, az_d)
                     axis = geo.rot_z(psi_cap) @ np.asarray(C_cap)[2]
                     ok_gate = gate.check(los_m, los_p, now - last_meas_t, pixel=meas, cam_axis=axis)
                     gate_angle = gate.last_angle
@@ -620,6 +639,11 @@ def main(argv=None):
                         u3, v3 = geo.ideal_to_down(u2, v2, alpha, f)
                     ray = geo.ideal_ray_level(u2, v2, f, alpha)
                     los_w = geo.rot_z(st.psi) @ ray
+                    az_d = dkf_azimuth(now)
+                    if az_d is not None:
+                        # 1b：雲台對準的方位改用 DKF 推算（Eq. 10 假設目標靜止，跟丟 9 s 會偏 26°）。
+                        # MPC 的 s2 仍用 Eq. 10（階段 1b 不改控制器）
+                        los_w = with_azimuth(los_w, az_d)
                     c = C_H @ ray                         # 推算的目標在目前畫面上的位置（只供顯示、原版雲台律用）
                     s1 = (f * c[0] / c[2], f * c[1] / c[2]) if c[2] > 1e-6 else (np.nan, np.nan)
                     meas_valid, predicted = 0, 1
@@ -749,6 +773,7 @@ def main(argv=None):
             summary.update(profile=xp["profile"], controller=args.controller, measure=args.measure,
                            setup="enhanced" if enhanced else "yang_original", gimbal_mode=gimbal.mode,
                            lost_handling=lost_handling, truth_fov_check=fov_check, gate=gate is not None,
+                           los_predict=los_predict,
                            gimbal_rate_limit_dps=math.degrees(g_rate_max),
                            gimbal_acc_limit_dps2=math.degrees(g_acc_max),
                            start=xp["scenario"]["start"], vc_paper=xp["scenario"]["jeep_speed_paper"],

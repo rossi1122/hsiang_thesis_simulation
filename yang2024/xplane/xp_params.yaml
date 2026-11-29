@@ -132,3 +132,4 @@ los_dkf:
   sigma_meas_deg: 0.3        # 視線角量測雜訊（減速前實測 0.15–0.25°，大坡度時較大）
   q_acc: 0.08                # 視線角加速度雜訊 (rad/s²)：越大反應越快、越吵
   sigma_rate0_dps: 5.0       # 初始角速率不確定度
+  min_updates: 5             # 1b（--los-predict）：至少更新幾次才拿來推算方向

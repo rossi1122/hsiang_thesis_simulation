@@ -83,3 +83,52 @@ def test_run_yang_logs_los_and_analyze_los_runs(tmp_path):
     assert np.isfinite(L["losrate_est"]).sum() > 100
     analyze_los.main([str(out), "--out", str(tmp_path / "los")])
     assert (tmp_path / "los" / "los_metrics.md").exists()
+
+
+def _dropout_run(tmp_path, name, extra, monkeypatch, drop=(12.0, 20.0)):
+    """假 X-Plane、真值量測，在 drop 時段強制「偵測不到」。回傳 log。"""
+    from yang2024.xplane import camera as camera_mod
+    from yang2024.xplane import run_yang
+    from yang2024.xplane.analyze_turn import load_log
+    state = {"t0": None}
+    orig = camera_mod.XPCamera.in_image
+
+    def in_image(self, u, v):
+        import time as _t
+        now = run_yang._DROP_CLOCK() if hasattr(run_yang, "_DROP_CLOCK") else None
+        if now is not None:
+            if state["t0"] is None:
+                state["t0"] = now
+            if drop[0] <= now - state["t0"] < drop[1]:
+                return False
+        return orig(self, u, v)
+    monkeypatch.setattr(camera_mod.XPCamera, "in_image", in_image)
+    orig_setup = run_yang.setup
+
+    def setup_spy(*a, **k):
+        out = orig_setup(*a, **k)
+        monkeypatch.setattr(run_yang, "_DROP_CLOCK", out[1].now, raising=False)
+        return out
+    monkeypatch.setattr(run_yang, "setup", setup_spy)
+    out = run_yang.main(["--dry-run", "--time", "26", "--vc", "10", "--out", str(tmp_path / name)] + extra)
+    return load_log(out)
+
+
+def test_los_predict_keeps_camera_on_target_and_leaves_mpc_unchanged(tmp_path, monkeypatch):
+    base = _dropout_run(tmp_path, "base", [], monkeypatch)
+    pred = _dropout_run(tmp_path, "pred", ["--los-predict"], monkeypatch)
+    n = min(len(base["t"]), len(pred["t"]))
+    assert (base["predicted"][:n] == 1).sum() > 50                       # 真的有跟丟
+    both = (base["predicted"][:n] == 1) & (pred["predicted"][:n] == 1)
+    first_lost = np.argmax(both)
+    end_both = first_lost + np.argmax(~both[first_lost:])
+    # 兩邊都在跟丟（推算）期間，MPC 命令完全相同：階段 1b 不改控制器，只改雲台與閘門用的預測方向
+    assert np.nanmax(np.abs(base["u_cmd"][:end_both] - pred["u_cmd"][:end_both])) < 1e-9
+    # 1b 找回目標不會比原版晚（原版推算方向偏太多，被閘門擋掉）
+    back_b = first_lost + np.argmax(base["meas_valid"][first_lost:n] == 1)
+    back_p = first_lost + np.argmax(pred["meas_valid"][first_lost:n] == 1)
+    assert back_p <= back_b
+    # 跟丟期間：目標離畫面中心的最大距離（真值投影）較小
+    off_b = np.hypot(base["u1_truth"][:n][both], base["v1_truth"][:n][both])
+    off_p = np.hypot(pred["u1_truth"][:n][both], pred["v1_truth"][:n][both])
+    assert np.nanmax(off_p) < np.nanmax(off_b)

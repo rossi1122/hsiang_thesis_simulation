@@ -49,7 +49,8 @@ class LOSRateDKF:
     @classmethod
     def from_config(cls, cfg):
         cfg = dict(cfg or {})
-        cfg.pop("enabled", None)
+        for k in ("enabled", "min_updates"):      # 不是濾波器參數
+            cfg.pop(k, None)
         return cls(**cfg)
 
     @property
