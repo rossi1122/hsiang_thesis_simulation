@@ -220,6 +220,8 @@ def turn_metrics(log, band=(150.0, 300.0), after=5.0, name="", post_max=18.0):
     for sec in (15, 20):
         i = np.searchsorted(t, t_brake + sec) if math.isfinite(t_brake) else len(t)
         out[f"R_after_{sec}s"] = float(R[i]) if i < len(t) and use[i] else math.nan
+    # 轉彎當下的距離每次不同（例：643 vs 618 m）→ 用「20 s 內拉近了多少」比較，不受起點影響
+    out["closed_20s"] = out["R_at_brake"] - out["R_after_20s"]
     if win.any():
         after_min = post & (t >= out["t_R_min"])
         out["R_max_after_min"] = float(np.nanmax(R[after_min]))
@@ -238,6 +240,7 @@ def summary_table(results):
             ("jeep_v_min", "彎中最低車速 (m/s)"), ("post_brake_s", "減速後的資料長度 (s)"),
             ("catch_300_s", "★追近：減速／轉彎後進入 300 m (s)"), ("catch_200_s", "★追近：減速／轉彎後到 200 m (s)"),
             ("R_after_15s", "減速／轉彎後 15 s 的距離 (m)"), ("R_after_20s", "★減速／轉彎後 20 s 的距離 (m)"),
+            ("closed_20s", "★減速／轉彎後 20 s 內拉近的距離 (m)"),
             ("out_of_band_s", "★指標一：轉彎時跑出 [150, 300] m 的時間 (s)"), ("below_band_s", "　其中 R < 150 m (s)"),
             ("above_band_s", "　其中進入後又 > 300 m (s)"), ("R_min", "最近距離 (m)"),
             ("R_max_after_min", "之後被甩到最遠 (m)"),
