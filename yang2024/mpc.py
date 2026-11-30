@@ -5,6 +5,9 @@
 - |Δu_psi| ≤ a_max（Eq. 13–14）→ 線性約束
 - 感知範圍 g2（Eq. 27–28）、收縮約束 CC1 / CCg / CC2（Eq. 24, 35, 37）→ 成本裡的 β·max{·, 0}
 預測模型 s2(i+1|k) = s2(i|k) + ṡ2·Δt（Eq. 8、10）。
+
+改進 2（Yan et al. 2025 的 PNG）：成本再加 w·Σ(u_psi(i|k) − u_ref)²，u_ref = K·q̇（視線角速率，改進 1 估測）。
+w = 0（預設）時成本和 Yang 原版完全相同。
 """
 import time
 
@@ -39,7 +42,7 @@ class YangMPC:
         delta = p["delta"]
 
         U = ca.SX.sym("U", Np)
-        par = ca.SX.sym("par", 3)  # u2(k), v2(k), u_psi(k-1)
+        par = ca.SX.sym("par", 5)  # u2(k), v2(k), u_psi(k-1), u_ref（PNG）, w（PNG 權重；0 = 原版）
         u, v = par[0], par[1]
 
         def norm(x, y):
@@ -68,7 +71,7 @@ class YangMPC:
             u3, v3 = geo.ideal_to_down(u, v, a, f)
             if i == 0:
                 first = (u, v, u3, v3)
-            effort = p["Q_u"] * dU[i] ** 2
+            effort = p["Q_u"] * dU[i] ** 2 + par[4] * (U[i] - par[3]) ** 2
             if mode == "J1":
                 g2 = geo.perception_g(u3, v3, f, p["R_M"] - p["dR"], H)
                 J += q1 * u**2 + q2 * v**2 + effort + p["beta_1"] * hinge(g2, 1.0)
@@ -102,13 +105,13 @@ class YangMPC:
         return ca.nlpsol(f"yang_{mode}", "ipopt", nlp, opts)
 
     # ------------------------------------------------------------------ solve
-    def solve(self, mode, u2, v2, u_prev, U0):
+    def solve(self, mode, u2, v2, u_prev, U0, u_ref=0.0, w_png=0.0):
         p = self.p
         Np = p["N_p"]
         lb = -p["u_max"] * np.ones(Np)
         t0 = time.perf_counter()
         sol = self.solvers[mode](
-            x0=U0, p=[u2, v2, u_prev],
+            x0=U0, p=[u2, v2, u_prev, u_ref, w_png],
             lbx=lb, ubx=-lb,
             lbg=-p["a_max"] * np.ones(Np), ubg=p["a_max"] * np.ones(Np),
         )

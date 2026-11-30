@@ -16,6 +16,7 @@ import numpy as np
 
 from . import geometry as geo
 from .baselines import lsm_u_psi
+from .los_estimator import LOSRateDKF, los_azimuth_from_ideal
 from .models import Gimbal, Target, unicycle_step
 from .mpc import Switcher, YangMPC
 
@@ -24,13 +25,18 @@ CONTROLLERS = ("lsm", "p1soft", "switch")
 LOG_KEYS = ("t", "x", "y", "psi", "tx", "ty", "u_psi", "mode", "n1",
             "u1", "v1", "u2", "v2", "u3", "v3", "g1", "R", "pan", "tilt",
             "solve_time", "solve_ok", "visible", "in_fov", "ideal_valid", "target_speed",
-            "psi_rate", "roll", "depth1", "pan_rate", "tilt_rate", "tvx", "tvy")
+            "psi_rate", "roll", "depth1", "pan_rate", "tilt_rate", "tvx", "tvy",
+            "q_meas", "qdot_est", "u_ref", "w_png")
 
 
 def simulate(params, controller="switch", Vc=7.0, T=150.0, target_profile=None,
              uav_init=None, uav_heading=None, target_init=None, target_heading=None,
-             mpc=None, verbose=False):
-    """跑一次閉迴路。回傳 dict（每個 key 是一條時間序列的 numpy 陣列）。"""
+             mpc=None, verbose=False, png=None, los_noise_deg=0.0, los_dkf_cfg=None, seed=0):
+    """跑一次閉迴路。回傳 dict（每個 key 是一條時間序列的 numpy 陣列）。
+
+    png：PNGReference（改進 2）；None = Yang 原版。有 png 時用改進 1 的 DKF 從 Ideal State + 航向估視線角速率
+    （los_noise_deg：視線角量測雜訊，模擬 YOLO 誤差）。
+    """
     if controller not in CONTROLLERS:
         raise ValueError(f"controller 必須是 {CONTROLLERS}")
     p = params
@@ -63,6 +69,8 @@ def simulate(params, controller="switch", Vc=7.0, T=150.0, target_profile=None,
     bank = p.get("bank_in_camera", False)
     g_acc = p.get("gravity", 9.81)
     psi_rate = p["u_psi_init"]  # 實際偏航率
+    dkf = LOSRateDKF.from_config(los_dkf_cfg or {"sigma_meas_deg": 0.3, "q_acc": 0.08}) if png is not None else None
+    rng = np.random.default_rng(seed)
 
     for k in range(steps):
         t = k * dt
@@ -84,6 +92,14 @@ def simulate(params, controller="switch", Vc=7.0, T=150.0, target_profile=None,
             u2, v2 = last_s2
         g1 = geo.perception_g(u3, v3, f, p["R_M"], H)
 
+        q_meas, qdot_est, u_ref, w_png = np.nan, np.nan, 0.0, 0.0
+        el = np.nan
+        if dkf is not None and ideal_valid and visible:
+            q_meas, el = los_azimuth_from_ideal(u2, v2, psi, f, alpha)
+            q_meas += np.radians(los_noise_deg) * rng.standard_normal()
+            dkf.update(q_meas, t)
+        if dkf is not None and dkf.n_updates >= 5:
+            qdot_est = dkf.predict(t)[1]
         mode, n1, solve_time, ok = "LSM", -1, 0.0, True
         if controller == "lsm":
             u_psi = lsm_u_psi(u2, v2, V, alpha, f, p)
@@ -97,7 +113,9 @@ def simulate(params, controller="switch", Vc=7.0, T=150.0, target_profile=None,
                     switcher.update(g1)
                 mode, n1 = switcher.mode, switcher.n1
             U0 = mpc.lsm_warm_start(u2, v2, u_prev) if U is None else YangMPC.shift(U)
-            U, info = mpc.solve(mode, u2, v2, u_prev, U0)
+            if png is not None:
+                u_ref, w_png = png(qdot_est, el, mode)
+            U, info = mpc.solve(mode, u2, v2, u_prev, U0, u_ref=u_ref, w_png=w_png)
             u_psi, solve_time, ok = float(U[0]), info["time"], info["success"]
             if verbose and not ok:
                 print(f"[t={t:6.2f}] {mode} 求解失敗：{info['status']}")
@@ -118,7 +136,8 @@ def simulate(params, controller="switch", Vc=7.0, T=150.0, target_profile=None,
                    solve_ok=ok, visible=visible, in_fov=in_fov, ideal_valid=ideal_valid,
                    target_speed=t_speed, psi_rate=psi_rate, roll=roll, depth1=depth,
                    pan_rate=pan_rate, tilt_rate=tilt_rate,
-                   tvx=t_speed * np.cos(target.heading), tvy=t_speed * np.sin(target.heading))
+                   tvx=t_speed * np.cos(target.heading), tvy=t_speed * np.sin(target.heading),
+                   q_meas=q_meas, qdot_est=qdot_est, u_ref=u_ref, w_png=w_png)
         for key in LOG_KEYS:
             log[key].append(rec[key])
 

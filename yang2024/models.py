@@ -100,3 +100,27 @@ def fig6_profile(t):
         if a <= t < b:
             return v, w
     return v, 0.0
+
+
+def corner_profile(t_brake, v0=20.0, a_brake=2.5, a_lat=3.0, radius=20.0, a_acc=2.5, turn_deg=90.0, direction=-1):
+    """路口減速轉彎（對應 X-Plane jeep_turn.py --mode corner）：回傳 profile(t) -> (速度, 角速度)。
+
+    v0 直線 → 以 a_brake 減速到 v_turn = √(a_lat·r) → 以半徑 r 轉 turn_deg（direction = -1 右轉）→ 以 a_acc 加速回 v0。
+    """
+    v_turn = min(v0, float(np.sqrt(a_lat * radius)))
+    t1 = t_brake + (v0 - v_turn) / a_brake
+    t2 = t1 + np.radians(turn_deg) * radius / v_turn
+    t3 = t2 + (v0 - v_turn) / a_acc
+
+    def profile(t):
+        if t < t_brake:
+            return v0, 0.0
+        if t < t1:
+            return v0 - a_brake * (t - t_brake), 0.0
+        if t < t2:
+            return v_turn, direction * v_turn / radius
+        if t < t3:
+            return v_turn + a_acc * (t - t2), 0.0
+        return v0, 0.0
+    profile.times = (t_brake, t1, t2, t3)
+    return profile
