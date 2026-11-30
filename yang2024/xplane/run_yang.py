@@ -49,7 +49,8 @@ from ..mpc import Switcher, YangMPC
 from .autopilot import BankToTurnAutopilot
 from .camera import XPCamera
 from .gating import MeasurementGate, rate_limit
-from ..los_estimator import LOSRateDKF
+from ..los_estimator import LOSRateDKF, los_azimuth_from_ideal
+from ..png import PNGReference
 from .common import add_profile_arg, jeep_speed_target, Recorder, output_dir, save_json, setup, wait_for_jeep
 from .xp_link import import_senior, place_relative_to_jeep
 
@@ -288,6 +289,10 @@ def main(argv=None):
                     help="直接給吉普車實際速度 m/s（例如 20、25；覆寫 --vc）。要和 jeep 筆電的 --speed 一致")
     ap.add_argument("--start-dist", type=float, default=None,
                     help="飛機起始在吉普車正後方幾公尺（實際距離，例如 700；會自動用 far 起始）")
+    ap.add_argument("--png", action="store_true",
+                    help="改進 2：遠距離追近（Jg）時把 Yan 2025 的 PNG 參考命令 K·q̇ 加進 MPC 成本（預設關＝原版）")
+    ap.add_argument("--png-K", type=float, default=None, help="覆寫 PNG 導航常數 K（xp_params.yaml png.K）")
+    ap.add_argument("--png-w", type=float, default=None, help="覆寫 PNG 權重 w（xp_params.yaml png.weight）")
     ap.add_argument("--los-predict", action="store_true",
                     help="改進 1 階段 1b：跟丟時雲台與量測閘門改用 DKF 視線角速率推算目標方位（不改 MPC；預設關＝原版）")
     ap.add_argument("--no-gate", action="store_true",
@@ -334,7 +339,15 @@ def main(argv=None):
             and xp.get("gate", {}).get("enabled", True) else None)
     # 改進 1（Yan 2025）：視線角 + DKF → 視線角速率。階段 1 只估測與記錄，不影響控制命令
     lcfg = xp.get("los_dkf", {})
-    los_dkf = LOSRateDKF.from_config(lcfg) if (lcfg.get("enabled", True) or args.los_predict) else None
+    los_dkf = LOSRateDKF.from_config(lcfg) if (lcfg.get("enabled", True) or args.los_predict or args.png) else None
+    png = None
+    if args.png and args.controller != "lsm":
+        pcfg = dict(xp.get("png", {}))
+        if args.png_K is not None:
+            pcfg["K"] = args.png_K
+        if args.png_w is not None:
+            pcfg["weight"] = args.png_w
+        png = PNGReference.from_config(pcfg, params["u_max"])
     los_predict = bool(args.los_predict and lost_handling and los_dkf is not None)
     min_updates = int(lcfg.get("min_updates", 5))
 
@@ -355,6 +368,8 @@ def main(argv=None):
     else:
         g_rate_max, g_acc_max = rate_max, 0.0
     print(f"[設定] 改進 1b（跟丟時用視線角速率推算方位）：{'開' if los_predict else '關'}")
+    print(f"[設定] 改進 2（PNG 參考命令）：" + (f"開（K = {png.K:g}、w = {png.weight:g}、模式 {'/'.join(png.modes)}）"
+                                              if png else "關"))
     print(f"[設定] 量測合理性檢查 {'開' if gate else '關'}；雲台轉速上限 {math.degrees(g_rate_max):.0f} °/s、"
           f"角加速度上限 {math.degrees(g_acc_max):.0f} °/s²{'（不限）' if not g_acc_max else ''}")
     print(f"[設定] {'改良版' if enhanced else 'Yang 2024 原版'}：雲台 {gimbal.mode}"
@@ -473,7 +488,7 @@ def main(argv=None):
                      else f"_vc{xp['scenario']['jeep_speed_paper']:g}")
         dist_tag = f"_d{args.start_dist:g}" if args.start_dist is not None else ""
         out = output_dir(xp, f"yang_{args.controller}_{args.measure}_{xp['scenario']['start']}"
-                             f"{dist_tag}{speed_tag}{'_enh' if enhanced else ''}{'_lospred' if args.los_predict else ''}")
+                             f"{dist_tag}{speed_tag}{'_enh' if enhanced else ''}{'_lospred' if args.los_predict else ''}{'_png' if args.png else ''}")
     print(f"[Yang X-Plane] 紀錄存到 {out}")
 
     overlay = status = None
@@ -522,6 +537,7 @@ def main(argv=None):
     meas_valid, predicted = 0, 0
     gate_reject, gate_angle = 0, float("nan")
     los_meas = float("nan")            # 這個 MPC 週期採用的量測視線方位角（rad，世界座標）
+    u_ref, w_png = 0.0, 0.0            # 改進 2：PNG 參考命令與權重（0 = 原版）
     g_rate = [0.0, 0.0]               # 雲台實際角速度（經過轉速、角加速度限制）
     if lost_handling:
         # 起始時雲台已對準吉普車（目標在畫面中心）：用它當 s2 的初值，第一次偵測前的推算才有正確的起點
@@ -673,7 +689,12 @@ def main(argv=None):
                             switcher.update(g1)
                         mode, n1 = switcher.mode, switcher.n1
                     U0 = mpc.lsm_warm_start(u2, v2, u_prev) if U is None else YangMPC.shift(U)
-                    U, info = mpc.solve(mode, u2, v2, u_prev, U0)
+                    u_ref, w_png = 0.0, 0.0
+                    if png is not None and los_dkf.n_updates >= min_updates:
+                        # 改進 2：q̇ 用改進 1 的 DKF（推算到現在）；俯角由 Ideal State + 航向算（不需距離、不做定位）
+                        _, el_t = los_azimuth_from_ideal(u2, v2, st.psi, f, alpha)
+                        u_ref, w_png = png(los_dkf.predict(now)[1], el_t, mode)
+                    U, info = mpc.solve(mode, u2, v2, u_prev, U0, u_ref=u_ref, w_png=w_png)
                     u_cmd, solve_ms = float(U[0]), info["time"] * 1e3
                 u_prev = u_cmd
 
@@ -752,6 +773,7 @@ def main(argv=None):
                     cam_roll=math.degrees(ginfo["cam_roll"]),
                     los_meas=los_meas if mpc_tick else np.nan, los_est=los_est, losrate_est=losrate_est,
                     det_u=det_px[0] if mpc_tick else np.nan, det_v=det_px[1] if mpc_tick else np.nan,
+                    u_ref=u_ref, w_png=w_png,
                     los_truth=math.atan2(st.jy - st.y, st.jx - st.x) if st.jeep_ok else np.nan)
             clock.sleep(tick - (clock.now() - now))
     except KeyboardInterrupt:
@@ -776,7 +798,9 @@ def main(argv=None):
             summary.update(profile=xp["profile"], controller=args.controller, measure=args.measure,
                            setup="enhanced" if enhanced else "yang_original", gimbal_mode=gimbal.mode,
                            lost_handling=lost_handling, truth_fov_check=fov_check, gate=gate is not None,
-                           los_predict=los_predict,
+                           los_predict=los_predict, png=png is not None,
+                           png_K=png.K if png else None, png_weight=png.weight if png else None,
+                           png_modes=list(png.modes) if png else None,
                            gimbal_rate_limit_dps=math.degrees(g_rate_max),
                            gimbal_acc_limit_dps2=math.degrees(g_acc_max),
                            start=xp["scenario"]["start"], vc_paper=xp["scenario"]["jeep_speed_paper"],

@@ -209,6 +209,16 @@ def turn_metrics(log, band=(150.0, 300.0), after=5.0, name="", post_max=18.0):
     )
     if win.any():
         out["out_of_band_s"] = out["below_band_s"] + out["above_band_s"]
+    # 追近（改進 2 的主要指標）：吉普車開始減速／轉彎之後，多久進入追蹤範圍
+    after_turn = use & (t >= t_brake) if math.isfinite(t_brake) else np.zeros_like(use)
+
+    def first_after(cond):
+        k = np.where(after_turn & cond)[0]
+        return float(t[k[0]] - t_brake) if len(k) else math.nan
+    out["catch_300_s"] = first_after(R <= band[1])
+    out["catch_200_s"] = first_after(R <= 200.0)
+    i15 = np.searchsorted(t, t_brake + 15.0) if math.isfinite(t_brake) else len(t)
+    out["R_after_15s"] = float(R[i15]) if i15 < len(t) and use[i15] else math.nan
     if win.any():
         after_min = post & (t >= out["t_R_min"])
         out["R_max_after_min"] = float(np.nanmax(R[after_min]))
@@ -225,6 +235,8 @@ def _fmt(x, nd=1):
 def summary_table(results):
     keys = [("turn_kind", "轉彎型態"), ("t_brake", "吉普車開始減速／轉彎 (s)"), ("R_at_brake", "開始減速時的距離 R (m)"),
             ("jeep_v_min", "彎中最低車速 (m/s)"), ("post_brake_s", "減速後的資料長度 (s)"),
+            ("catch_300_s", "★追近：減速／轉彎後進入 300 m (s)"), ("catch_200_s", "★追近：減速／轉彎後到 200 m (s)"),
+            ("R_after_15s", "減速／轉彎後 15 s 的距離 (m)"),
             ("out_of_band_s", "★指標一：轉彎時跑出 [150, 300] m 的時間 (s)"), ("below_band_s", "　其中 R < 150 m (s)"),
             ("above_band_s", "　其中進入後又 > 300 m (s)"), ("R_min", "最近距離 (m)"),
             ("R_max_after_min", "之後被甩到最遠 (m)"),

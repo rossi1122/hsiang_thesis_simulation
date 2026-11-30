@@ -133,3 +133,13 @@ los_dkf:
   q_acc: 0.08                # 視線角加速度雜訊 (rad/s²)：越大反應越快、越吵
   sigma_rate0_dps: 5.0       # 初始角速率不確定度
   min_updates: 5             # 1b（--los-predict）：至少更新幾次才拿來推算方向
+
+# 改進 2（Yan et al. 2025 的 PNG）：u_ref = K·q̇，加進 MPC 成本 w·Σ(u−u_ref)²。--png 才啟用。
+# 2026-11-30 數值模擬：PNG 是攔截導引，只在遠距離追近（Jg）用——車在遠處轉彎時「切西瓜」提早 4–36 s 追上；
+# 進入 R_M 後交給 Yang 的 J2／J1（在 J2 也用會更貼近車的正上方）。
+png:
+  K: 3.0
+  weight: 1.0e+6
+  modes: [Jg]
+  el_full_deg: 50.0          # 視線俯角 ≤ 50° 全權重
+  el_zero_deg: 70.0          # ≥ 70°（接近正下方）不用

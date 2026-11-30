@@ -52,3 +52,19 @@ def test_corner_profile():
     assert v == pytest.approx(v_turn) and w == pytest.approx(-v_turn / 20.0)   # 右轉
     assert (t2 - t1) * v_turn / 20.0 == pytest.approx(math.pi / 2)            # 轉 90°
     assert prof(t3 + 1.0) == (20.0, 0.0)
+
+
+def test_run_yang_png_dry_run(tmp_path):
+    """假 X-Plane：--png 能跑、有記錄 u_ref／w_png；--png-w 0 時命令和原版完全相同。"""
+    import json
+    from yang2024.xplane import run_yang
+    from yang2024.xplane.analyze_turn import load_log
+    base = load_log(run_yang.main(["--dry-run", "--time", "12", "--out", str(tmp_path / "b")]))
+    zero = load_log(run_yang.main(["--dry-run", "--time", "12", "--png", "--png-w", "0", "--out", str(tmp_path / "z")]))
+    n = min(len(base["u_cmd"]), len(zero["u_cmd"]))
+    assert np.nanmax(np.abs(base["u_cmd"][:n] - zero["u_cmd"][:n])) < 1e-9
+    out = run_yang.main(["--dry-run", "--time", "12", "--png", "--out", str(tmp_path / "p")])
+    L = load_log(out)
+    assert "u_ref" in L and "w_png" in L
+    s = json.loads((out / "summary.json").read_text(encoding="utf-8"))["summary"]
+    assert s["png"] is True and s["png_modes"] == ["Jg"]
