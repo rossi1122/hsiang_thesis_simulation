@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1700" height="1090" viewBox="0 0 1700 1090" font-family="'WenQuanYi Zen Hei', 'Noto Sans CJK TC', 'Microsoft JhengHei', sans-serif">
+<defs><marker id="ah2E7D32" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#2E7D32"/></marker><marker id="ah1F3C88" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#1F3C88"/></marker><marker id="ahD9822B" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#D9822B"/></marker><marker id="ah404040" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#404040"/></marker></defs>
+<rect width="1700" height="1090" fill="#FFFFFF"/>
+<text x="850.0" y="40.0" font-size="24" text-anchor="middle" fill="#1A1A1A" font-weight="bold">專案流程圖：固定翼 UAV＋雲台相機，以影像追蹤轉彎的地面車輛（X-Plane 軟體在環）</text>
+<text x="850.0" y="66.0" font-size="14" text-anchor="middle" fill="#555555" font-weight="normal">每一步只用影像與飛機／雲台自身狀態，不做目標定位；MPC 唯一的輸出是偏航率 u_ψ</text>
+<rect x="30" y="120" width="300" height="150" rx="10" fill="#F2F2F2" stroke="#7F7F7F" stroke-width="2"/>
+<text x="180.0" y="162.5" font-size="16" text-anchor="middle" fill="#404040" font-weight="bold">吉普車筆電</text>
+<text x="180.0" y="185.3" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">X-Plane 11（多人連線）</text>
+<text x="180.0" y="204.0" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">jeep_turn.py（20 Hz）</text>
+<text x="180.0" y="222.6" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">20 m/s，右轉 90°</text>
+<text x="180.0" y="241.2" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">遠處大彎（不減速）／路口（減速）</text>
+<path d="M 180,270 L 180,326" fill="none" stroke="#404040" stroke-width="2.2" marker-end="url(#ah404040)"/>
+<rect x="145.75" y="291.5" width="68.5" height="17.5" fill="#FFFFFF" opacity="0.92"/>
+<text x="180" y="303" font-size="12.5" text-anchor="middle" fill="#404040">吉普車位置</text>
+<rect x="30" y="330" width="300" height="200" rx="10" fill="#F2F2F2" stroke="#7F7F7F" stroke-width="2"/>
+<text x="180.0" y="388.2" font-size="16" text-anchor="middle" fill="#404040" font-weight="bold">飛機 PC：X-Plane 11</text>
+<text x="180.0" y="411.0" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">SP80，V = 30 m/s、H = 300 m</text>
+<text x="180.0" y="429.7" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">XPlaneConnect（UDP）</text>
+<text x="180.0" y="448.3" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">讀：位置、姿態、航向、航向率</text>
+<text x="180.0" y="466.9" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">寫：舵面、油門、相機視角</text>
+<text x="180.0" y="485.5" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">畫面 1920×1080、HFOV 60°</text>
+<rect x="380" y="120" width="260" height="86" rx="10" fill="#F2F2F2" stroke="#7F7F7F" stroke-width="2"/>
+<text x="510.0" y="158.5" font-size="16" text-anchor="middle" fill="#404040" font-weight="bold">螢幕擷取（mss）</text>
+<text x="510.0" y="181.3" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">X-Plane 畫面 → 影像</text>
+<rect x="680" y="120" width="260" height="86" rx="10" fill="#F2F2F2" stroke="#7F7F7F" stroke-width="2"/>
+<text x="810.0" y="149.2" font-size="16" text-anchor="middle" fill="#404040" font-weight="bold">YOLO 偵測</text>
+<text x="810.0" y="172.0" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">目標像素 (u₁, v₁)＋拍攝時間</text>
+<text x="810.0" y="190.6" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">20–25 Hz，延遲 ≈ 45 ms</text>
+<rect x="980" y="120" width="280" height="86" rx="10" fill="#FDF0E1" stroke="#D9822B" stroke-width="2"/>
+<text x="1120.0" y="149.2" font-size="16" text-anchor="middle" fill="#B35F12" font-weight="bold">量測合理性檢查</text>
+<text x="1120.0" y="172.0" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">偵測方向 vs 預測方向</text>
+<text x="1120.0" y="190.6" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">差太多 → 丟棄（錯框）</text>
+<path d="M 640,163 L 676,163" fill="none" stroke="#404040" stroke-width="2.2" marker-end="url(#ah404040)"/>
+<path d="M 940,163 L 976,163" fill="none" stroke="#404040" stroke-width="2.2" marker-end="url(#ah404040)"/>
+<path d="M 330,360 L 355,360 L 355,163 L 376,163" fill="none" stroke="#404040" stroke-width="2.2" marker-end="url(#ah404040)"/>
+<rect x="327.0" y="341" width="30.0" height="17" fill="#FFFFFF" opacity="0.92"/>
+<text x="342" y="352" font-size="12" text-anchor="middle" fill="#404040">畫面</text>
+<path d="M 1040,206 L 1040,232 L 510,232" fill="none" stroke="#404040" stroke-width="2.2"/>
+<path d="M 810,232 L 810,256" fill="none" stroke="#1F3C88" stroke-width="2.2" marker-end="url(#ah1F3C88)"/>
+<path d="M 510,232 L 510,256" fill="none" stroke="#D9822B" stroke-width="2.2" stroke-dasharray="7 5" marker-end="url(#ahD9822B)"/>
+<path d="M 1120,206 L 1120,256" fill="none" stroke="#2E7D32" stroke-width="2.2" marker-end="url(#ah2E7D32)"/>
+<rect x="848.25" y="214.5" width="43.5" height="17.5" fill="#FFFFFF" opacity="0.92"/>
+<text x="870" y="226" font-size="12.5" text-anchor="middle" fill="#1F3C88">有偵測</text>
+<rect x="529.5" y="214.5" width="81.0" height="17.5" fill="#FFFFFF" opacity="0.92"/>
+<text x="570" y="226" font-size="12.5" text-anchor="middle" fill="#D9822B">沒偵測／被擋</text>
+<rect x="1148.25" y="224.5" width="43.5" height="17.5" fill="#FFFFFF" opacity="0.92"/>
+<text x="1170" y="236" font-size="12.5" text-anchor="middle" fill="#2E7D32">有偵測</text>
+<rect x="380" y="260" width="260" height="100" rx="10" fill="#FDF0E1" stroke="#D9822B" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="510.0" y="296.2" font-size="16" text-anchor="middle" fill="#B35F12" font-weight="bold">跟丟處理</text>
+<text x="510.0" y="319.0" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">Eq. 10＋實測航向率推算 s₂</text>
+<text x="510.0" y="337.6" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">雲台對準推算方向</text>
+<rect x="680" y="260" width="260" height="100" rx="10" fill="#E8EEFB" stroke="#1F3C88" stroke-width="2"/>
+<text x="810.0" y="296.2" font-size="16" text-anchor="middle" fill="#1F3C88" font-weight="bold">Ideal State 轉換</text>
+<text x="810.0" y="319.0" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">Eq. 7、15：(u₁, v₁)＋雲台角＋姿態</text>
+<text x="810.0" y="337.6" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">→ s₂、s₃（純旋轉，不需深度）</text>
+<rect x="980" y="260" width="280" height="100" rx="10" fill="#E7F4E8" stroke="#2E7D32" stroke-width="2"/>
+<text x="1120.0" y="287.9" font-size="16" text-anchor="middle" fill="#2E7D32" font-weight="bold">改進 1：視線角＋DKF</text>
+<text x="1120.0" y="310.7" font-size="13" text-anchor="middle" fill="#1A1A1A" font-weight="normal">像素＋雲台＋姿態 → q_z（Yan Eq. 5、7）</text>
+<text x="1120.0" y="328.6" font-size="13" text-anchor="middle" fill="#1A1A1A" font-weight="normal">DKF：拍攝時間更新、推算到現在</text>
+<text x="1120.0" y="346.6" font-size="13" text-anchor="middle" fill="#1A1A1A" font-weight="normal">→ 視線角速率 q̇_z（目標往哪移動）</text>
+<rect x="1182" y="249" width="72" height="22" rx="11" fill="#2E7D32"/>
+<text x="1218" y="265" font-size="12.5" text-anchor="middle" fill="#FFFFFF" font-weight="bold">Yan 2025</text>
+<path d="M 510,360 L 510,416" fill="none" stroke="#D9822B" stroke-width="2.2" stroke-dasharray="7 5" marker-end="url(#ahD9822B)"/>
+<path d="M 810,360 L 810,416" fill="none" stroke="#1F3C88" stroke-width="2.2" marker-end="url(#ah1F3C88)"/>
+<path d="M 1120,360 L 1120,416" fill="none" stroke="#2E7D32" stroke-width="2.2" marker-end="url(#ah2E7D32)"/>
+<text x="1150" y="393" font-size="12.5" text-anchor="start" fill="#2E7D32">q̇_z</text>
+<rect x="380" y="420" width="560" height="96" rx="10" fill="#E8EEFB" stroke="#1F3C88" stroke-width="2"/>
+<text x="660.0" y="454.2" font-size="16" text-anchor="middle" fill="#1F3C88" font-weight="bold">感知範圍與模式切換（Eq. 16、40–43）</text>
+<text x="660.0" y="477.0" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">g₁ = (u₃² + v₃²)/f² − R_M²/H² → 計數器 n₁</text>
+<text x="660.0" y="495.6" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">J_g 追近（&gt; 300 m） → J₂ 過渡 → J₁ 盤旋</text>
+<rect x="980" y="420" width="280" height="96" rx="10" fill="#E7F4E8" stroke="#2E7D32" stroke-width="2"/>
+<text x="1120.0" y="454.2" font-size="16" text-anchor="middle" fill="#2E7D32" font-weight="bold">改進 2：PNG 參考命令</text>
+<text x="1120.0" y="477.0" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">u_ref = K·q̇_z（K = 3，Yan Eq. 6）</text>
+<text x="1120.0" y="495.6" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">只在 J_g：w_eff = 10⁶；其他模式 0</text>
+<rect x="1182" y="409" width="72" height="22" rx="11" fill="#2E7D32"/>
+<text x="1218" y="425" font-size="12.5" text-anchor="middle" fill="#FFFFFF" font-weight="bold">Yan 2025</text>
+<path d="M 940,468 L 976,468" fill="none" stroke="#1F3C88" stroke-width="2.2" marker-end="url(#ah1F3C88)"/>
+<text x="958" y="458" font-size="11.5" text-anchor="middle" fill="#1F3C88">模式</text>
+<path d="M 660,516 L 660,576" fill="none" stroke="#1F3C88" stroke-width="2.2" marker-end="url(#ah1F3C88)"/>
+<rect x="697" y="538.5" width="83.69230769230771" height="17.5" fill="#FFFFFF" opacity="0.92"/>
+<text x="700" y="550" font-size="12.5" text-anchor="start" fill="#1F3C88">s₂、s₃、模式</text>
+<path d="M 1120,516 L 1120,576" fill="none" stroke="#2E7D32" stroke-width="2.2" marker-end="url(#ah2E7D32)"/>
+<rect x="1127" y="538.5" width="87.73076923076923" height="17.5" fill="#FFFFFF" opacity="0.92"/>
+<text x="1130" y="550" font-size="12.5" text-anchor="start" fill="#2E7D32">u_ref、w_eff</text>
+<rect x="380" y="580" width="880" height="110" rx="10" fill="#E8EEFB" stroke="#1F3C88" stroke-width="2"/>
+<text x="820.0" y="610.8" font-size="16" text-anchor="middle" fill="#1F3C88" font-weight="bold">切換式 IBVS-MPC（CasADi＋IPOPT，12.5 Hz，預測 15 步 = 1.2 s）</text>
+<text x="820.0" y="633.6" font-size="14" text-anchor="middle" fill="#1A1A1A" font-weight="normal"><tspan fill="#1A1A1A" font-weight="normal">min  Σ [ 影像項 ＋ Q_u·Δu_ψ² </tspan><tspan fill="#2E7D32" font-weight="bold">＋ w_eff·(u_ψ − u_ref)²</tspan><tspan fill="#1A1A1A" font-weight="normal"> ] ＋ 軟約束</tspan></text>
+<text x="820.0" y="652.9" font-size="14" text-anchor="middle" fill="#1A1A1A" font-weight="normal">s.t. |u_ψ| ≤ 0.3125 rad/s、|Δu_ψ| ≤ 0.0125；s₂ 預測用 Eq. 8、10（w_eff = 0 → Yang 2024 原式）</text>
+<text x="820.0" y="672.3" font-size="14" text-anchor="middle" fill="#1A1A1A" font-weight="normal">輸出：偏航率 u_ψ（唯一的飛行命令）</text>
+<path d="M 660,690 L 660,746" fill="none" stroke="#1F3C88" stroke-width="2.2" marker-end="url(#ah1F3C88)"/>
+<text x="690" y="723" font-size="12.5" text-anchor="start" fill="#1F3C88">u_ψ</text>
+<rect x="380" y="750" width="560" height="90" rx="10" fill="#F2F2F2" stroke="#7F7F7F" stroke-width="2"/>
+<text x="660.0" y="781.2" font-size="16" text-anchor="middle" fill="#404040" font-weight="bold">傾斜轉彎內迴路（50 Hz）</text>
+<text x="660.0" y="804.0" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">φ_cmd = atan(V·u_ψ / g) → 副翼；定高定速 → 升降舵、油門</text>
+<text x="660.0" y="822.6" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">方向舵協調轉彎；滾轉反應時間常數 τ ≈ 0.52 s</text>
+<path d="M 380,795 L 355,795 L 355,500 L 334,500" fill="none" stroke="#404040" stroke-width="2.2" marker-end="url(#ah404040)"/>
+<rect x="329.0" y="481" width="30.0" height="17" fill="#FFFFFF" opacity="0.92"/>
+<text x="344" y="492" font-size="12" text-anchor="middle" fill="#404040">舵面</text>
+<rect x="1310" y="120" width="360" height="200" rx="10" fill="#FDF0E1" stroke="#D9822B" stroke-width="2"/>
+<text x="1490.0" y="178.1" font-size="15.5" text-anchor="middle" fill="#B35F12" font-weight="bold">SIYI A8 mini 增穩雲台（跟隨模式）</text>
+<text x="1490.0" y="200.2" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">對準目標視線方向</text>
+<text x="1490.0" y="218.9" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">有偵測：用偵測方向；跟丟：用推算方向</text>
+<text x="1490.0" y="237.5" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">轉速 ≤ 60 °/s、加速度 ≤ 120 °/s²</text>
+<text x="1490.0" y="256.1" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">yaw ±160°、pitch −135°～+45°、roll ±30°</text>
+<text x="1490.0" y="274.7" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">→ X-Plane 相機視角</text>
+<path d="M 1260,163 L 1306,163" fill="none" stroke="#D9822B" stroke-width="2.2" marker-end="url(#ahD9822B)"/>
+<text x="1283" y="152" font-size="11.5" text-anchor="middle" fill="#D9822B">視線</text>
+<path d="M 1490,120 L 1490,96 L 510,96 L 510,116" fill="none" stroke="#D9822B" stroke-width="2.2" marker-end="url(#ahD9822B)"/>
+<rect x="894.9807692307693" y="89.5" width="210.03846153846155" height="17.5" fill="#FFFFFF" opacity="0.92"/>
+<text x="1000" y="101" font-size="12.5" text-anchor="middle" fill="#D9822B">雲台角度 → 相機視角 → 下一張畫面</text>
+<rect x="1310" y="360" width="360" height="330" rx="10" fill="#FFFFFF" stroke="#7F7F7F" stroke-width="2"/>
+<text x="1490.0" y="427.3" font-size="16" text-anchor="middle" fill="#404040" font-weight="bold">兩組比較只差一個開關</text>
+<text x="1490.0" y="450.1" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">Original：Yang 2024（藍）＋改良環境（橘）</text>
+<text x="1490.0" y="468.8" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">Proposed：再加上改進 1、2（綠，--png）</text>
+<text x="1490.0" y="487.4" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal"></text>
+<text x="1490.0" y="506.0" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">改進 1 在兩組都會計算 q̇_z，</text>
+<text x="1490.0" y="524.7" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">只有 Proposed 把它變成 u_ref 給 MPC</text>
+<text x="1490.0" y="543.3" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal"></text>
+<text x="1490.0" y="561.9" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">w_eff = 0 時兩組命令完全相同</text>
+<text x="1490.0" y="580.5" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">（程式測試確認）</text>
+<text x="1490.0" y="599.2" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal"></text>
+<text x="1490.0" y="617.8" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">主要情境：800 m 起始，吉普車</text>
+<text x="1490.0" y="636.4" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">在約 640 m 外不減速右轉 90°</text>
+<rect x="380" y="900" width="380" height="120" rx="10" fill="#FFFFFF" stroke="#7F7F7F" stroke-width="2"/>
+<text x="570.0" y="936.9" font-size="16" text-anchor="middle" fill="#404040" font-weight="bold">紀錄（每步）</text>
+<text x="570.0" y="959.7" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">飛機狀態、偵測、s₂、q̇_z、u_ref、u_ψ、雲台</text>
+<text x="570.0" y="978.3" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">吉普車真值（NTP 時間對齊）</text>
+<text x="570.0" y="996.9" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">只用於評估，不進控制器</text>
+<path d="M 660,840 L 660,860 L 570,860 L 570,896" fill="none" stroke="#404040" stroke-width="2.2" stroke-dasharray="7 5" marker-end="url(#ah404040)"/>
+<rect x="800" y="900" width="400" height="120" rx="10" fill="#FFFFFF" stroke="#7F7F7F" stroke-width="2"/>
+<text x="1000.0" y="946.2" font-size="16" text-anchor="middle" fill="#404040" font-weight="bold">離線分析</text>
+<text x="1000.0" y="969.0" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">analyze_turn.py：轉彎時間窗、追近指標</text>
+<text x="1000.0" y="987.6" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">analyze_los.py：視線角速率誤差、延遲</text>
+<rect x="1240" y="900" width="430" height="120" rx="10" fill="#FFFFFF" stroke="#7F7F7F" stroke-width="2"/>
+<text x="1455.0" y="946.2" font-size="16" text-anchor="middle" fill="#404040" font-weight="bold">評估指標</text>
+<text x="1455.0" y="969.0" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">轉彎後進入 300 m 的時間、20 s 後的距離</text>
+<text x="1455.0" y="987.6" font-size="13.5" text-anchor="middle" fill="#1A1A1A" font-weight="normal">最長跟丟、偵測率、最大坡度、雲台轉速</text>
+<path d="M 760,960 L 796,960" fill="none" stroke="#404040" stroke-width="2.2" marker-end="url(#ah404040)"/>
+<path d="M 1200,960 L 1236,960" fill="none" stroke="#404040" stroke-width="2.2" marker-end="url(#ah404040)"/>
+<rect x="30" y="590" width="300" height="250" rx="10" fill="#FFFFFF" stroke="#BFBFBF"/>
+<text x="46" y="620.0" font-size="16" text-anchor="start" fill="#1A1A1A" font-weight="bold">圖例</text>
+<rect x="46" y="642" width="34" height="22" rx="5" fill="#F2F2F2" stroke="#7F7F7F" stroke-width="2"/>
+<text x="92" y="658" font-size="14" fill="#1A1A1A">模擬環境與介面</text>
+<rect x="46" y="676" width="34" height="22" rx="5" fill="#E8EEFB" stroke="#1F3C88" stroke-width="2"/>
+<text x="92" y="692" font-size="14" fill="#1A1A1A">Yang 2024 原方法</text>
+<rect x="46" y="710" width="34" height="22" rx="5" fill="#FDF0E1" stroke="#D9822B" stroke-width="2"/>
+<text x="92" y="726" font-size="14" fill="#1A1A1A">改良環境（雲台、檢查、跟丟）</text>
+<rect x="46" y="744" width="34" height="22" rx="5" fill="#E7F4E8" stroke="#2E7D32" stroke-width="2"/>
+<text x="92" y="760" font-size="14" fill="#1A1A1A">提出的方法（Yan 2025）</text>
+<line x1="46" y1="789" x2="80" y2="789" stroke="#D9822B" stroke-width="2.2" stroke-dasharray="7 5"/>
+<text x="92" y="794" font-size="14" fill="#1A1A1A">跟丟時才走的路徑</text>
+<text x="46" y="826.0" font-size="12.5" text-anchor="start" fill="#555555" font-weight="normal">更新率：主迴圈 50 Hz、MPC 12.5 Hz</text>
+</svg>
