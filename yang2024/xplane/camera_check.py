@@ -18,6 +18,8 @@ Stage 3（真值特徵）完全依賴這個相機模型，所以第一次一定�
     python -m yang2024.xplane.camera_check
     python -m yang2024.xplane.camera_check --yolo-model <best.pt 路徑>
     python -m yang2024.xplane.camera_check --yolo-model <best.pt 路徑> --roll 30
+    python -m yang2024.xplane.camera_check --profile realflight --yolo-model <best.pt 路徑> --start-dist 500
+        # 實機規模：在正式實驗的起始距離 500 m 檢查（H 120 m 時俯角約 13.5°）
     python -m yang2024.xplane.camera_check --gimbal body  # 原版兩軸機身雲台
     python -m yang2024.xplane.camera_check --dry-run     # 不截圖，只測程式
 """
@@ -42,6 +44,8 @@ def main(argv=None):
     ap.add_argument("--no-reset", action="store_true")
     ap.add_argument("--start", choices=("paper", "far"), default="paper",
                     help="paper：吉普車後方 255 m（斜距約 394 m）；far：後方 900 m（斜距約 950 m）")
+    ap.add_argument("--start-dist", type=float, default=None,
+                    help="飛機擺在吉普車正後方幾公尺（實際距離，例如 500；會自動用 far 起始，和 run_yang 相同）")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--out", default=None)
     ap.add_argument("--gimbal", choices=("follow", "body"), default=None,
@@ -54,6 +58,9 @@ def main(argv=None):
 
     link, clock, params, xp, k = setup(dry_run=args.dry_run, profile=args.profile)
     xp["scenario"]["start"] = args.start
+    if args.start_dist is not None:
+        args.start = xp["scenario"]["start"] = "far"
+        xp["scenario"]["far_distance_paper"] = args.start_dist / k["k_L"]
     if args.phi_sign is not None:
         xp["camera"]["head_phi_sign"] = args.phi_sign
     gimbal = GimbalModel.from_config(xp.get("gimbal", {}), params, mode=args.gimbal)
