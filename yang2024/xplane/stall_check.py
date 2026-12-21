@@ -67,7 +67,7 @@ def run_one(link, clock, xp, H, bank_deg, v0, v_end, ramp, hold_s, drop_m, rec, 
             alpha, warn, m_total, flap = read_extra(link)
             if el > 2.0 and res["weight_kg"] is None and math.isfinite(m_total):   # 擺放後 2 s：油量已套用
                 res["weight_kg"], res["flap"] = m_total, flap
-            if math.isfinite(alpha):
+            if math.isfinite(alpha) and el > 2.0:        # 擺放瞬間攻角會跳一下（2026-12-21 實測第一筆 16°），不算
                 alpha_max = max(alpha_max, alpha)
             V_cmd = v0 if el < hold_s else max(v_end, v0 - ramp * (el - hold_s))
             autopilot.V_cmd = V_cmd
