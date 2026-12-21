@@ -752,3 +752,6 @@ J2、J1 模式把視線角速率導向「以 R_d 盤旋時的角速率」q̇_d =
 - 數值模擬篩情境（`yang2024/realflight_sim.py`，`results/20261221_realflight_sim/`）：校正（尺度版）早 4.0 s vs X-Plane 早 3.4 s；
   實機規模下照比例縮小舊情境（轉彎時 2.1 R_M、車 10 m/s）只早 0.8 s，車在 400 m（4 R_M）轉彎時早 3.3 s（15%）→ X-Plane 主情境起始 500 m。
 - 假 X-Plane 跑過 `run_yang --profile realflight --dry-run --png`：流程正常。計畫與操作步驟：`docs/plan_實機規模.md`。
+- realflight 自駕儀（2026-12-21）：stall_check → SP80 每邊油 1 kg（26.7 kg）20 m/s 攻角 6–7°，可飛；坡度上限 30°（u_max 0.283）。
+  step_test 第一次高度低 18–27 m（配平是 30 m/s 的值）→ theta_trim 6°、elev_trim 0.30、thr_trim 0.32、k_h 0.12、k_h_i 0.006；
+  第二次高度 RMS 3.5 m、最大 6.8 m，τ = 0.61 s、延遲 0.1 s、增益 1.06–1.13 ✅。
