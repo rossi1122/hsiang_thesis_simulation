@@ -46,6 +46,12 @@ profiles:
       weight: 3.6e+5              # 尺度版 1e6 換回論文尺度（÷1.6²）再 ×0.96²，讓 w·u² 的比重不變
     autopilot: {}                 # 換機型、step_test 後把要改的增益寫在這裡
 
+# ---------- 擺放飛機時的油量與襟翼（xp_link.place；stall_check 用 --fuel、--flaps 試） ----------
+# 之前的實驗都是每邊 232 kg、不動襟翼；realflight 若要靠減油或襟翼降低失速速度，在 profile 裡覆寫
+aircraft:
+  fuel_kg_per_tank: 232.0
+  flap_ratio: null           # null = 不設定；0–1 = 襟翼放出比例
+
 # ---------- X-Plane 相機（學長環境：全螢幕 1920×1080、橫向視場 60°、擷取時切掉上方 30 px） ----------
 camera:
   render_width: 1920

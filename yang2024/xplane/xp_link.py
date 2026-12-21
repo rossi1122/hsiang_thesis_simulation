@@ -94,6 +94,8 @@ class XPLink:
         self.clock = clock
         self.cam = xp["camera"]
         self.drefs = STATE_DREFS + jeep_drefs(cfg["jeep_index"])
+        # 擺放時的油量、襟翼（2026-12-21，實機規模要讓飛機能慢飛）；沒設定時和之前完全相同（每邊 232 kg、不動襟翼）
+        self.aircraft = dict(xp.get("aircraft") or {})
 
     # ----------------------------------------------------------- 讀
     def read(self):
@@ -167,7 +169,10 @@ class XPLink:
         c.sendDREFs([POS + "local_x", POS + "local_y", POS + "local_z"], [lx, ly, lz])
         c.sendDREFs(["sim/operation/fix_all_systems"], [1])
         c.sendDREF("sim/flightmodel/engine/ENGN_mixt", 0.61)
-        c.sendDREFs(["sim/flightmodel/weight/m_fuel1", "sim/flightmodel/weight/m_fuel2"], [232, 232])
+        fuel = float(self.aircraft.get("fuel_kg_per_tank", 232.0))
+        c.sendDREFs(["sim/flightmodel/weight/m_fuel1", "sim/flightmodel/weight/m_fuel2"], [fuel, fuel])
+        if self.aircraft.get("flap_ratio") is not None:
+            c.sendDREF("sim/flightmodel/controls/flaprqst", float(self.aircraft["flap_ratio"]))
         vx, vy = speed * math.cos(psi), speed * math.sin(psi)
         lvx, _, lvz = world_to_local(vx, vy, 0.0)
         c.sendDREFs([POS + "local_vx", POS + "local_vy", POS + "local_vz"], [lvx, 0.0, lvz])
