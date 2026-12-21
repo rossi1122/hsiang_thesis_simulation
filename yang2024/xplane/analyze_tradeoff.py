@@ -17,7 +17,7 @@
   MPC 求解時間
 - 好處（對照）：偵測率、最長跟丟、20 s 內拉近的距離
 
-用法：
+用法（realflight 規模加 --H 120 --V 20 --band 60 100 --stop-at-R 100）：
     python -m yang2024.xplane.analyze_tradeoff \
         --orig yang1.csv yang2.csv yang3.csv --prop png1.csv png2.csv png3.csv \
         --out results/20261221_png_tradeoff
@@ -44,8 +44,8 @@ def load_modes(path):
 
 
 def run_metrics(log, modes=None, post_max=18.0, H=300.0, V=30.0, f_px=F_PX_DEFAULT, after_j2=4.0,
-                stop_at_R=None, t_fixed=15.0):
-    m, _ = turn_metrics(log, post_max=post_max)
+                stop_at_R=None, t_fixed=15.0, band=(150.0, 300.0)):
+    m, _ = turn_metrics(log, band=band, post_max=post_max)
     t = log["t"] - log["t"][0]
     tb = m["t_brake"]
     t_end = tb + post_max
@@ -219,6 +219,10 @@ def main(argv=None):
     ap.add_argument("--prop", nargs="+", required=True, help="本研究的 log.csv（或實驗資料夾）")
     ap.add_argument("--post-max", type=float, default=18.0)
     ap.add_argument("--stop-at-R", type=float, default=None, help="飛機進入這個距離（m）就結束時間窗（只看追近階段）")
+    ap.add_argument("--H", type=float, default=300.0, help="定高高度（算高度誤差用；realflight = 120）")
+    ap.add_argument("--V", type=float, default=30.0, help="定空速（算空速誤差用；realflight = 20）")
+    ap.add_argument("--band", type=float, nargs=2, default=[150.0, 300.0], metavar=("R_D", "R_M"),
+                    help="追蹤範圍 [R_d, R_M]（realflight = 60 100）")
     ap.add_argument("--out", default="tradeoff")
     a = ap.parse_args(argv)
     out = Path(a.out)
@@ -226,7 +230,8 @@ def main(argv=None):
     res_o, ser_o, res_p, ser_p = [], [], [], []
     for paths, res, ser in ((a.orig, res_o, ser_o), (a.prop, res_p, ser_p)):
         for p in paths:
-            r, s = run_metrics(load_log(p), modes=load_modes(p), post_max=a.post_max, stop_at_R=a.stop_at_R)
+            r, s = run_metrics(load_log(p), modes=load_modes(p), post_max=a.post_max, stop_at_R=a.stop_at_R,
+                               H=a.H, V=a.V, band=tuple(a.band))
             r["source"] = str(p)
             res.append(r)
             ser.append(s)

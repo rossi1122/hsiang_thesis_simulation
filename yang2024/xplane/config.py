@@ -51,7 +51,7 @@ def scale_params(paper, V_t, H, f):
     return p, {"k_L": kL, "k_V": kV, "k_T": kT, "k_f": kf}
 
 
-PROFILES = ("scaled", "original")
+PROFILES = ("scaled", "original", "realflight")
 
 
 def _merge(base, over):
@@ -78,6 +78,8 @@ def build(xp_path=None, profile="scaled", **overrides):
     xp["scaling"].update({k: v for k, v in overrides.items() if k in ("V_t", "H")})
     f = camera_f(xp["camera"])
     params, k = scale_params(load_params(), xp["scaling"]["V_t"], xp["scaling"]["H"], f)
+    # 縮放之後再覆寫（realflight：老師 12/17 指定 R_M = 100 m，不跟高度等比例；u_max 依坡度 45° 上限）
+    params.update(xp.pop("param_overrides", None) or {})
     # 實際雲台角度範圍、影像尺寸改成 X-Plane 的
     params["image_size"] = [xp["camera"]["render_width"], xp["camera"]["capture_height"]]
     return params, xp, k

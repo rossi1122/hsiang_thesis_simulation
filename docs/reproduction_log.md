@@ -743,3 +743,12 @@ J2、J1 模式把視線角速率導向「以 R_d 盤旋時的角速率」q̇_d =
 - 原版 3 次非常一致（進入 300 m 19.6–20.4 s），PNG 3 次也一致（16.0–17.2 s），兩組沒有重疊 → 差異來自改進方法。
 - PNG 在車開始轉彎後約 1.5 s 就開始往右轉（u_ψ 約 5 s 達 −0.08 rad/s），原版到約 15 s 才轉到 −0.06 rad/s（「切西瓜」）。
 - 進入 R_M 後 PNG 那組 J2 轉彎較早、坡度最大約 33°（仍遠低於路口基準的 47°）。
+
+### 實機規模 `--profile realflight`（2026-12-21，老師 12/17：模擬要接近實飛、R_M 100 m）
+- 設定：V = 20 m/s、H = 120 m（k_L 1.2、k_V 1.25、k_T 0.96）；縮放後覆寫 R_M = 100 m、ΔR = 10 m（`param_overrides`）、
+  u_max = 0.49 rad/s（坡度 45° 上限）；R_d = 60 m、Δt = 0.048 s、a_max = 0.0208；吉普車 10 m/s；PNG w = 3.6e5（w·u² 比重不變）、K = 3。
+- ⚠️ Δt = 0.048 s 不是 50 Hz 控制迴圈（0.02 s）的整數倍，MPC 會以 2、3 圈交替觸發（平均 20.8 Hz）；尺度版 0.08 s 剛好 4 圈。
+- ⚠️ SP80 失速約 18 m/s，飛不了 20 m/s → 需換機型或 Plane Maker 修改（失速速度 ≤ 約 14 m/s）；換好後 step_test 重調 autopilot。
+- 數值模擬篩情境（`yang2024/realflight_sim.py`，`results/20261221_realflight_sim/`）：校正（尺度版）早 4.0 s vs X-Plane 早 3.4 s；
+  實機規模下照比例縮小舊情境（轉彎時 2.1 R_M、車 10 m/s）只早 0.8 s，車在 400 m（4 R_M）轉彎時早 3.3 s（15%）→ X-Plane 主情境起始 500 m。
+- 假 X-Plane 跑過 `run_yang --profile realflight --dry-run --png`：流程正常。計畫與操作步驟：`docs/plan_實機規模.md`。

@@ -22,6 +22,29 @@ profiles:
       V_t: 16.0
       H: 100.0
     autopilot: {}            # 16 m/s 時舵面效率變低，step_test 後把需要調的增益寫在這裡（只寫要改的）
+  # realflight：接近實飛的規模（2026-12-17 老師：模擬要接近實飛；R_M 300 → 100 m；使用者 12-21 決定 H = 120 m）
+  #   V = 20 m/s、H = 120 m → k_L = 1.2、k_V = 1.25、k_T = 0.96
+  #   縮放得到：R_d = 60 m（α 與論文相同 63.4°）、Δt = 0.048 s、a_max = 0.0208、N_p = 15（預測 0.72 s）
+  #   縮放後再覆寫（param_overrides）：R_M = 100 m、ΔR = 10 m（老師指定，不跟高度等比例）、
+  #   u_max = 0.49 rad/s（= g·tan45°/V，自駕儀坡度上限 45°；縮放值 0.52 會超過）
+  #   吉普車 10 m/s（速度比 0.5）、從車後方 300 m 起始
+  #   ⚠️ SP80 平飛失速約 18 m/s，飛不了 20 m/s：要換機型或用 Plane Maker 修改（失速速度需 ≤ 約 14 m/s），
+  #      換好後用 step_test 重調 autopilot（舵面效率約為 30 m/s 時的 0.44 倍）
+  realflight:
+    scaling:
+      V_t: 20.0
+      H: 120.0
+    param_overrides:
+      R_M: 100.0
+      dR: 10.0
+      u_max: 0.49
+    scenario:
+      start: far
+      far_distance_paper: 250.0   # × k_L 1.2 = 300 m
+      jeep_speed_paper: 8.0       # × k_V 1.25 = 10 m/s
+    png:
+      weight: 3.6e+5              # 尺度版 1e6 換回論文尺度（÷1.6²）再 ×0.96²，讓 w·u² 的比重不變
+    autopilot: {}                 # 換機型、step_test 後把要改的增益寫在這裡
 
 # ---------- X-Plane 相機（學長環境：全螢幕 1920×1080、橫向視場 60°、擷取時切掉上方 30 px） ----------
 camera:
