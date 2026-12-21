@@ -115,13 +115,15 @@
 3. **camera_check**：`python -m yang2024.xplane.camera_check --profile realflight`（相機角度與影像對齊）。
    X-Plane 要**主螢幕全螢幕 1920×1080**；加 `--yolo-model <best.pt>`，再加 `--start-dist 500` 在正式起始距離檢查。
 3b. **YOLO 要用 GPU**：`python -c "import torch; print(torch.cuda.is_available())"` 要印 `True`。
+   之前的實驗都在 conda 環境 **dive_sim**（`conda activate dive_sim`）。
    `False` 時先用 `conda env list`／`where.exe python` 找回之前跑實驗的環境；找不到才重裝 CUDA 版 torch
    （`nvidia-smi` 右上角 CUDA Version ≥ 12.6 時：先 `python -m pip uninstall -y torch torchvision`，
    再 `python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126`）。
 4. **實驗**（原版、本研究交錯，各 3 次）：沿用之前 800 m 實驗的指令，改成
+   飛機 PC 一定要先 `conda activate dive_sim`（之前所有實驗的環境，torch 有 GPU）。
    ```
-   python -m yang2024.xplane.run_yang --profile realflight --measure yolo --start-dist 500 --jeep-speed 10 --wait-jeep
-   python -m yang2024.xplane.run_yang --profile realflight --measure yolo --start-dist 500 --jeep-speed 10 --wait-jeep --png
+   python -m yang2024.xplane.run_yang --profile realflight --measure yolo --yolo-model <best.pt> --start-dist 500 --jeep-speed 10 --wait-jeep --time 60 --show
+   python -m yang2024.xplane.run_yang --profile realflight --measure yolo --yolo-model <best.pt> --start-dist 500 --jeep-speed 10 --wait-jeep --time 60 --show --png
    ```
    吉普車（jeep 筆電）：
    ```
