@@ -69,6 +69,23 @@
 - 數值模擬改用實測 τ 0.61 s、增益 1.09：主情境早 3.26 s（14.4%），和原本 3.31 s 相同。
 - 下一步：`camera_check --profile realflight`（相機在 H = 120 m 是否對準），再試跑一次。
 
+### 2.5 camera_check（2026-12-21，YOLO `yolo_jeep12/best.pt`）✅ 合格
+- 第一次 X-Plane 不是全螢幕（約 1280×720 視窗）→ YOLO 框到桌布（信心 0.80）、誤差約 600 px。
+  依視窗大小換算後，pan／tilt ±5° 的位移與預測只差 1–3 px，所以模型本身沒錯。**X-Plane 一定要主螢幕全螢幕 1920×1080。**
+- 全螢幕後（每次 5 組雲台角度，誤差 = YOLO 框中心 − 投影預測）：
+
+| 距離 | 斜距 | 俯角 | 誤差 | 平均差（水平／垂直） | YOLO 信心 |
+|---|---|---|---|---|---|
+| 近（paper 起始） | 157 m | 約 50° | 0.7–2.6 px | +0.7／−0.3 px | 0.74–0.78 |
+| 正式起始 `--start-dist 500` | 494 m | 約 14° | 0.7–3.5 px | −0.2／−2.6 px（−0.09°） | 0.32–0.73 |
+
+- pan +5° → 車往右 141 px（預測）／143 px（YOLO）；tilt −5° → 往上 146 px：方向、焦距、俯仰校正 7° 在 H = 120 m 都不用改。
+- 500 m 時信心較低（tilt ±5° 時 0.32、0.43），但學長的門檻在 120 m 高度是 0.08，仍然偵測得到。
+  試跑時要看 `yolo_detect_ratio`（之前 800 m 實驗 94–97%）。
+- 擺放時飛機放開 1 s 會往前飛約 20 m，所以斜距 494 m 而不是 514 m；run_yang 有補償吉普車移動，不影響實驗。
+- ⚠️ 飛機 PC 目前 `torch.cuda.is_available()` = False。學長的 `vision_driver` 固定 `device="0"`，舊實驗都是 GPU →
+  `run_yang --measure yolo` 現在開頭會先檢查並停下（`require_cuda`）。要先換回有 GPU 的環境或裝 CUDA 版 torch。
+
 ## 3. 情境（數值模擬先篩，`python -m yang2024.realflight_sim`，結果見 `results/20261221_realflight_sim/`）
 
 數值模擬先用目前規模校正：原版／本研究轉彎後進入 300 m 為 21.6／17.6 s（早 4.0 s），X-Plane 為 19.9／16.5 s（早 3.4 s）；
@@ -96,6 +113,11 @@
 2. **step_test**：`python -m yang2024.xplane.step_test --profile realflight`
    → 量偏航時間常數 τ、檢查滾轉有沒有振盪；需要調的增益寫進 `xp_params.yaml` 的 `realflight.autopilot`（log 傳給我，我幫你調）。
 3. **camera_check**：`python -m yang2024.xplane.camera_check --profile realflight`（相機角度與影像對齊）。
+   X-Plane 要**主螢幕全螢幕 1920×1080**；加 `--yolo-model <best.pt>`，再加 `--start-dist 500` 在正式起始距離檢查。
+3b. **YOLO 要用 GPU**：`python -c "import torch; print(torch.cuda.is_available())"` 要印 `True`。
+   `False` 時先用 `conda env list`／`where.exe python` 找回之前跑實驗的環境；找不到才重裝 CUDA 版 torch
+   （`nvidia-smi` 右上角 CUDA Version ≥ 12.6 時：先 `python -m pip uninstall -y torch torchvision`，
+   再 `python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126`）。
 4. **實驗**（原版、本研究交錯，各 3 次）：沿用之前 800 m 實驗的指令，改成
    ```
    python -m yang2024.xplane.run_yang --profile realflight --measure yolo --start-dist 500 --jeep-speed 10 --wait-jeep

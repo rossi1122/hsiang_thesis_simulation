@@ -73,6 +73,22 @@ class PoseHistory:
         return best if abs(best[0] - t) <= max_gap else None   # 例如暫停中拍的影像：沒有對應的姿態
 
 
+def require_cuda():
+    """學長的 vision_driver 固定用 device="0"（GPU），舊實驗也都是 GPU。沒有 CUDA 時先講清楚再停，
+    不要等到 YOLO 暖機才丟出 ultralytics 的英文錯誤（2026-12-21 飛機 PC 的 torch 變成沒有 CUDA）。"""
+    try:
+        import torch
+    except Exception as exc:  # noqa: BLE001
+        raise SystemExit(f"[YOLO] ❌ 載入 torch 失敗：{exc}") from exc
+    if not torch.cuda.is_available():
+        raise SystemExit(
+            f"[YOLO] ❌ 這個 Python 的 torch 用不到 GPU（torch {torch.__version__}，cuda.is_available() = False）。\n"
+            f"       學長的 vision_driver 固定用 GPU（device=0），舊實驗也都是 GPU。\n"
+            f"       請換回有 GPU 的 Python 環境，或安裝 CUDA 版 torch（見 docs/plan_實機規模.md「YOLO 要用 GPU」）。\n"
+            f"       目前的 Python：{sys.executable}")
+    print(f"[YOLO] GPU：{torch.cuda.get_device_name(0)}（torch {torch.__version__}）")
+
+
 def start_yolo(model_path, cam, altitude):
     """載入 YOLO、先空跑一次（GPU 第一次推論要 1–3 s），再啟動截圖執行緒。
 
@@ -326,6 +342,8 @@ def main(argv=None):
     T = args.time if args.time is not None else xp["loop"]["max_time_s"]
     if args.measure == "yolo" and not args.yolo_model:
         raise SystemExit("--measure yolo 需要 --yolo-model（例如 yolo_model/yolo_jeep12/weights/best.pt）")
+    if args.measure == "yolo" and not args.dry_run:
+        require_cuda()
 
     f, H, V = params["f"], params["H"], params["V_t"]
     alpha = geo.alpha_from(H, params["R_d"])
