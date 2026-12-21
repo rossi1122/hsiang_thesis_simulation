@@ -13,3 +13,6 @@
 - 資料夾（飛機 PC）：Yang `20261130_165449`、`172146`、`172652`；PNG `170521`、`172419`、`172943`（皆 `_scaled_yang_switch_yolo_far_d800_v20_enh[_png]`）。
 - 吉普車：`jeep_turn.py --start south --mode noslow --speed 20 --radius 20 --turn-dist 550 --duration 60`（實際半徑約 94 m、不減速）。
 - PNG：K = 3、w = 1e6、只在 Jg（遠距離追近）。轉彎開始時的距離不同，所以另看「20 s 內拉近的距離」。
+
+> **2026-12-21 更正**：簡報中的「雲台平均水平轉速 1.6 → 0.9 °/s」是相機在世界座標轉速的整段飛行平均；轉彎後 18 s 內為 2.5 → 1.25 °/s，
+> 雲台關節相對機身轉速則是 0.8 → 1.9 °/s。代價分析見 `results/20261221_png_tradeoff/README.md`。原始 log 已放在 `logs/`。
