@@ -125,9 +125,9 @@
    python -m yang2024.xplane.run_yang --profile realflight --measure yolo --yolo-model <best.pt> --start-dist 500 --jeep-speed 10 --wait-jeep --time 60 --show
    python -m yang2024.xplane.run_yang --profile realflight --measure yolo --yolo-model <best.pt> --start-dist 500 --jeep-speed 10 --wait-jeep --time 60 --show --png
    ```
-   吉普車（jeep 筆電）：
+   吉普車（jeep 筆電，在 `Desktop\xplane_sim_jeep` 執行；`--max-steer 0.4` 才轉得出約 30 m 半徑，預設 0.15 在 20 m/s 時約 94 m）：
    ```
-   python yang2024/jeep/jeep_turn.py --start south --mode curve --speed 10 --radius 30 --turn-dist <X> --duration 90
+   python jeep_turn.py --start south --mode curve --speed 10 --radius 30 --turn-dist <X> --max-steer 0.4 --duration 90
    ```
    `<X>` = 飛機擺好時吉普車已經開的距離 + 100 m（飛機擺好後約 10 s 轉彎，那時距離約 400 m）。
    第一次先用估計值（例如 220），跑完看 `analyze_turn` 的「轉彎時距離」，再調整讓它落在 400 ± 30 m。
