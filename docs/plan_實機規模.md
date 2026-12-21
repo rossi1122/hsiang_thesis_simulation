@@ -86,6 +86,14 @@
 - ⚠️ 飛機 PC 目前 `torch.cuda.is_available()` = False。學長的 `vision_driver` 固定 `device="0"`，舊實驗都是 GPU →
   `run_yang --measure yolo` 現在開頭會先檢查並停下（`require_cuda`）。要先換回有 GPU 的環境或裝 CUDA 版 torch。
 
+### 2.6 試跑原版（2026-12-21，`results/20261221_realflight_trial/`）✅
+- 轉彎時距離 372 m（`--turn-dist 220`）→ 正式實驗改 **`--turn-dist 190`**（飛機 t = 0 時車已開約 94 m，距離每秒縮短約 10.3 m）。
+- 轉彎後 20.5 s 進入 R_M；數值模擬原版在 372 m 轉彎內插約 20.6 s。坡度最大 9.7°、u_ψ 0.080 也和數值模擬一致。
+- YOLO（dive_sim、GPU）20.1 fps、偵測率 100%；高度 RMS 2.6 m；求解最大 5.7 ms。
+- 只跑了 35.8 s（應 60 s）→ 確認是否按了 Ctrl+C。
+- 試跑吉普車沒加 `--max-steer 0.4`（實際半徑約 41 m）；正式實驗照 §4 加上（約 30 m）。
+- run_yang 結束時會印「吉普車在 t = … s 開始轉彎，當時水平距離 … m；轉彎後 … s 進入 R_M」，每次跑完自己檢查轉彎距離是否在 370–430 m。
+
 ## 3. 情境（數值模擬先篩，`python -m yang2024.realflight_sim`，結果見 `results/20261221_realflight_sim/`）
 
 數值模擬先用目前規模校正：原版／本研究轉彎後進入 300 m 為 21.6／17.6 s（早 4.0 s），X-Plane 為 19.9／16.5 s（早 3.4 s）；
@@ -127,10 +135,11 @@
    ```
    吉普車（jeep 筆電，在 `Desktop\xplane_sim_jeep` 執行；`--max-steer 0.4` 才轉得出約 30 m 半徑，預設 0.15 在 20 m/s 時約 94 m）：
    ```
-   python jeep_turn.py --start south --mode curve --speed 10 --radius 30 --turn-dist <X> --max-steer 0.4 --duration 90
+   python jeep_turn.py --start south --mode curve --speed 10 --radius 30 --turn-dist 190 --max-steer 0.4 --duration 90
    ```
-   `<X>` = 飛機擺好時吉普車已經開的距離 + 100 m（飛機擺好後約 10 s 轉彎，那時距離約 400 m）。
-   第一次先用估計值（例如 220），跑完看 `analyze_turn` 的「轉彎時距離」，再調整讓它落在 400 ± 30 m。
+   `--turn-dist 190`：試跑用 220 時轉彎距離 372 m（§2.6），改 190 → 約 400 m。每次跑完看 run_yang 最後印的
+   「開始轉彎，當時水平距離 … m」，要在 370–430 m；連續偏掉就每 10 m 距離改 10 m `--turn-dist`。
+   試跑沒有加 `--max-steer 0.4`（預設 0.15，10 m/s 時實際半徑約 41 m）；正式實驗 6 次都加，半徑約 30 m（數值模擬 30／94 m 結果相同）。
 5. **分析**：log 傳回後
    ```
    python -m yang2024.xplane.analyze_turn <6 個資料夾> --band 60 100

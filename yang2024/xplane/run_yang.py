@@ -273,18 +273,62 @@ def start_distance(xp, k, params):
     return float(np.hypot(*params["uav_init"]))
 
 
+def jeep_turn_info(t, jx, jy, R, R_M, step=0.5, turn_deg=5.0):
+    """吉普車沿路徑的平均速度、開始轉彎的時間與當時距離、轉彎後幾秒進入 R_M（2026-12-21 實機規模試跑後加入，
+    讓使用者每次跑完就能確認「轉彎時距離」有沒有落在 400 ± 30 m）。
+
+    速度用路徑長（每 step 秒取一點）而不是起點到終點的直線距離：轉 90° 後直線距離會變短，舊版會誤報「車太慢」。
+    開始轉彎 = 車頭方向和前幾秒的方向差超過 turn_deg。
+    """
+    t, jx, jy, R = (np.asarray(a, float) for a in (t, jx, jy, R))
+    ok = np.isfinite(t) & np.isfinite(jx) & np.isfinite(jy)
+    out = {"jeep_speed_run": float("nan"), "jeep_turn_t_s": float("nan"), "jeep_turn_R_m": float("nan"),
+           "turn_to_RM_s": float("nan")}
+    if ok.sum() < 10 or t[ok][-1] - t[ok][0] < 2 * step:
+        return out
+    tt, xx, yy = t[ok], jx[ok], jy[ok]
+    g = np.arange(tt[0], tt[-1], step)
+    X, Y = np.interp(g, tt, xx), np.interp(g, tt, yy)
+    seg = np.hypot(np.diff(X), np.diff(Y))
+    out["jeep_speed_run"] = float(seg.sum() / (g[-1] - g[0]))
+    moving = seg > 0.2 * step          # 每段至少 0.4 m/s 才算方向
+    if moving.sum() < 4:
+        return out
+    hdg = np.unwrap(np.arctan2(np.diff(X), np.diff(Y))[moving])
+    tg = g[1:][moving]
+    h0 = np.median(hdg[:min(6, len(hdg))])
+    turned = np.nonzero(np.abs(np.degrees(hdg - h0)) > turn_deg)[0]
+    if len(turned) == 0:
+        return out
+    t_turn = float(tg[turned[0]])
+    okR = np.isfinite(R) & np.isfinite(t)
+    out["jeep_turn_t_s"] = t_turn - float(t[0])
+    out["jeep_turn_R_m"] = float(np.interp(t_turn, t[okR], R[okR]))
+    inside = np.nonzero(okR & (t >= t_turn) & (R <= R_M))[0]
+    if len(inside):
+        out["turn_to_RM_s"] = float(t[inside[0]] - t_turn)
+    return out
+
+
 def run_checks(rec, params, v_jeep, R0_target):
-    """飛行中（沒暫停）的吉普車實際速度、起始水平距離，並在速度不對時提醒。"""
+    """飛行中（沒暫停）的吉普車實際速度、起始水平距離、轉彎時距離，並在不對時提醒。"""
     t, jx, jy, R = (rec.column(c) for c in ("t", "jx", "jy", "R_truth"))
-    ok = np.isfinite(jx) & np.isfinite(jy)
-    v_run = float("nan")
-    if ok.sum() > 10 and t[ok][-1] - t[ok][0] > 1.0:
-        v_run = float(math.hypot(jx[ok][-1] - jx[ok][0], jy[ok][-1] - jy[ok][0]) / (t[ok][-1] - t[ok][0]))
-        if abs(v_run - v_jeep) > 0.1 * v_jeep:
-            print(f"[檢查] ⚠️ 飛行中吉普車平均 {v_run:.1f} m/s，和應有的 {v_jeep:.1f} m/s 差超過 10%：直線情境表示 --speed 打錯；有轉彎減速（jeep_turn.py corner）時是正常的")
+    info = jeep_turn_info(t, jx, jy, R, params["R_M"])
+    v_run = info["jeep_speed_run"]
+    if np.isfinite(v_run) and abs(v_run - v_jeep) > 0.1 * v_jeep:
+        print(f"[檢查] ⚠️ 飛行中吉普車沿路平均 {v_run:.1f} m/s，和應有的 {v_jeep:.1f} m/s 差超過 10%：直線情境表示 --speed 打錯；有轉彎減速（jeep_turn.py corner）時是正常的")
     R0 = float(R[np.isfinite(R)][0]) if np.isfinite(R).any() else float("nan")
-    print(f"[檢查] 吉普車飛行中平均 {v_run:.2f} m/s（應為 {v_jeep:.2f}）；起始水平距離 {R0:.0f} m（應為 {R0_target:.0f} m）")
-    return {"jeep_speed_run": v_run, "R_start_m": R0, "R_start_target_m": R0_target}
+    print(f"[檢查] 吉普車飛行中沿路平均 {v_run:.2f} m/s（應為 {v_jeep:.2f}）；起始水平距離 {R0:.0f} m（應為 {R0_target:.0f} m）")
+    if np.isfinite(info["jeep_turn_R_m"]):
+        msg = (f"[檢查] 吉普車在 t = {info['jeep_turn_t_s']:.1f} s 開始轉彎，當時水平距離 {info['jeep_turn_R_m']:.0f} m")
+        if np.isfinite(info["turn_to_RM_s"]):
+            msg += f"；轉彎後 {info['turn_to_RM_s']:.1f} s 進入 R_M = {params['R_M']:.0f} m"
+        else:
+            msg += f"；紀錄結束前沒有進入 R_M = {params['R_M']:.0f} m"
+        print(msg)
+    else:
+        print("[檢查] 紀錄中吉普車沒有轉彎")
+    return {**info, "R_start_m": R0, "R_start_target_m": R0_target}
 
 
 def main(argv=None):

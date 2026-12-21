@@ -142,7 +142,7 @@
 >   數值模擬：車在 400 m 轉彎時本研究早 3.3 s 進入 R_M（照比例縮小舊情境只早 0.8 s）→ X-Plane 主情境起始 500 m。
 >   機型：SP80 減油到每邊 1 kg（總重 35.7 → 26.7 kg）後 20 m/s 攻角只有 6–7°（失速約 16°）→ 不用改機型；坡度上限改 30°（u_max 0.283）。
 >   step_test ✅（新配平後高度 RMS 3.5 m、τ 0.61 s）；camera_check ✅（157 m、494 m 誤差 ≤ 3.5 px；X-Plane 必須全螢幕）。
->   飛機 PC 要先 `conda activate dive_sim`（有 GPU；學長 vision_driver 固定用 GPU）→ 試跑 → 原版／本研究各 3 次。計畫：`docs/plan_實機規模.md`。
+>   飛機 PC 要先 `conda activate dive_sim`（有 GPU；學長 vision_driver 固定用 GPU）→ 試跑 ✅（轉彎 372 m、轉彎後 20.5 s 進 R_M，和數值模擬一致；YOLO 20 fps、偵測 100%）→ 原版／本研究各 3 次（吉普車 --turn-dist 190 --max-steer 0.4）。計畫：`docs/plan_實機規模.md`。
 > - **下一步**：改進 3（雲台 PD 律取代 Eq. 9＋坡度 ≤ 30°）→ 實機量 SIYI A8 mini（轉速、反應時間、可控範圍）→ 消融（改進 1+2／改進 3／全部）
 >   → 跟老師確認參數（跟隨距離帶、坡度上限、轉彎劇本）。原 C1–C3 中的跟隨模式、雲台放進 MPC（約束＋前饋）在改用 Yan 2025 後尚未重新規劃。
 
