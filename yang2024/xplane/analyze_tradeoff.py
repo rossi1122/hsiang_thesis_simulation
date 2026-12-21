@@ -1,7 +1,9 @@
 """改進 2（PNG 提前參考）的代價分析：影像誤差有沒有變大、犧牲了什麼（2026-12-17 老師第 8 點）。
 
-用 run_yang 的 log.csv 離線計算，不需要 X-Plane。時間窗與 analyze_turn 相同：
-吉普車開始轉彎 → 之後 post_max（18）秒（之後吉普車開到路的盡頭減速停車，屬於場地限制）。
+用 run_yang 的 log.csv 離線計算，不需要 X-Plane。時間窗：
+吉普車開始轉彎 → 之後 post_max（18）秒（之後吉普車開到路的盡頭減速停車，屬於場地限制）；
+加 --stop-at-R 300 則在飛機進入 300 m（真值距離，判定「追到」）時提早結束 = 只看追近階段
+（2026-12-21 使用者：是否追到以進入感知範圍判斷，之後的交接先不討論）。
 
 指標（每次實驗一個值，再算 3 次的平均 ± 標準差）
 - 影像誤差：
@@ -41,11 +43,18 @@ def load_modes(path):
         return [r["mode"] for r in csv.DictReader(f)]
 
 
-def run_metrics(log, modes=None, post_max=18.0, H=300.0, V=30.0, f_px=F_PX_DEFAULT, after_j2=4.0):
+def run_metrics(log, modes=None, post_max=18.0, H=300.0, V=30.0, f_px=F_PX_DEFAULT, after_j2=4.0,
+                stop_at_R=None, t_fixed=15.0):
     m, _ = turn_metrics(log, post_max=post_max)
     t = log["t"] - log["t"][0]
     tb = m["t_brake"]
-    w = (t >= tb) & (t <= tb + post_max)
+    t_end = tb + post_max
+    if stop_at_R is not None:
+        k = np.where((t >= tb) & (log["R_truth"] <= stop_at_R))[0]
+        if len(k):
+            t_end = min(t_end, float(t[k[0]]))
+    w = (t >= tb) & (t <= t_end)
+    i_fix = min(int(np.searchsorted(t, tb + t_fixed)), len(t) - 1)
     mt = (log["mpc_tick"] > 0.5) & w
     e1 = np.hypot(log["u1_truth"], log["v1_truth"])
     s3 = np.hypot(log["u3"], log["v3"])
@@ -56,10 +65,11 @@ def run_metrics(log, modes=None, post_max=18.0, H=300.0, V=30.0, f_px=F_PX_DEFAU
     joint_rate = np.degrees(np.gradient(np.unwrap(log["joint_yaw"]), t))
     rms = lambda a: float(np.sqrt(np.nanmean(np.asarray(a) ** 2)))
     out = dict(
-        t_turn=tb,
+        t_turn=tb, window_s=float(t_end - tb),
         img_err_rms_px=rms(e1[w]), img_err_max_px=float(np.nanmax(e1[w])),
         img_err_rms_deg=math.degrees(math.atan(rms(e1[w]) / f_px)),
-        s3_rms_px=rms(s3[w]), s3_end_px=float(s3[w][-1]), s2_rms_px=rms(s2[w]),
+        s3_rms_px=rms(s3[w]), s3_end_px=float(s3[w][-1]), s3_fixed_px=float(s3[i_fix]), R_fixed_m=float(log["R_truth"][i_fix]),
+        s2_rms_px=rms(s2[w]),
         meas_err_rms_px=rms(yerr[w & valid]),
         u_abs_mean=float(np.mean(np.abs(u))), u_abs_max=float(np.max(np.abs(u))),
         du_rms=rms(np.diff(u)), du_abs_max=float(np.max(np.abs(np.diff(u)))),
@@ -93,9 +103,11 @@ def run_metrics(log, modes=None, post_max=18.0, H=300.0, V=30.0, f_px=F_PX_DEFAU
 
 
 ROWS = [  # (key, 中文說明, 小數位數)
+    ("window_s", "時間窗長度 (s)", 1),
     ("img_err_rms_px", "目標偏離畫面中心 RMS (px)", 1), ("img_err_rms_deg", "　同上換成角度 (°)", 2),
     ("img_err_max_px", "目標偏離畫面中心 最大 (px)", 1),
-    ("s3_rms_px", "追近特徵 ‖s3‖ RMS (px)", 0), ("s3_end_px", "追近特徵 ‖s3‖ 18 s 時 (px)", 0),
+    ("s3_rms_px", "追近特徵 ‖s3‖ RMS (px)", 0), ("s3_end_px", "追近特徵 ‖s3‖ 時間窗結束時 (px)", 0),
+    ("s3_fixed_px", "追近特徵 ‖s3‖ 轉彎後 15 s (px)", 0), ("R_fixed_m", "距離 轉彎後 15 s (m)", 0),
     ("s2_rms_px", "盤旋特徵 ‖s2‖ RMS (px)（J1 的目標，追近時不用）", 0),
     ("meas_err_rms_px", "YOLO 量測誤差 RMS (px)", 2),
     ("u_abs_mean", "|u_ψ| 平均 (rad/s)", 3), ("u_abs_max", "|u_ψ| 最大 (rad/s)（上限 0.3125）", 3),
@@ -124,7 +136,7 @@ def ms(vals):
 
 
 def table_md(res_o, res_p):
-    lines = ["| 指標（轉彎後 18 s 內） | 原版 | 本研究 | 每次（原版 / 本研究） |", "|---|---|---|---|"]
+    lines = ["| 指標（時間窗內） | 原版 | 本研究 | 每次（原版 / 本研究） |", "|---|---|---|---|"]
     for k, label, nd in ROWS:
         o, p = [r[k] for r in res_o], [r[k] for r in res_p]
         (mo, so), (mp, sp) = ms(o), ms(p)
@@ -166,7 +178,7 @@ def plot(ser_o, ser_p, out_png, t0=-5.0, t1=18.0):
     plt.close(fig)
 
 
-def plot_simple(ser_o, ser_p, out_png, t0=-3.0, t1=18.0):
+def plot_simple(ser_o, ser_p, out_png, t0=-3.0, t1=18.0, mark_handover=True):
     """簡報用：只畫「目標偏離畫面中心」和「坡度」兩格，畫到 18 s（之後吉普車開到路的盡頭減速，兩者影像誤差都會跳高）。"""
     import matplotlib
     matplotlib.use("Agg")
@@ -176,7 +188,7 @@ def plot_simple(ser_o, ser_p, out_png, t0=-3.0, t1=18.0):
     C = {"Original": "#1f77b4", "Proposed": "#d62728"}
     panels = [("e1", "Target offset from\nimage center (px)"), ("roll", "Bank angle (°)")]
     fig, axes = plt.subplots(2, 1, figsize=(4.6, 3.6), sharex=True, dpi=200)
-    tj = [s["t_j2"] for s in ser_p if math.isfinite(s["t_j2"])]
+    tj = [s["t_j2"] for s in ser_p if math.isfinite(s["t_j2"])] if mark_handover else []
     for ax, (key, ylab) in zip(axes, panels):
         for name, sers in (("Original", ser_o), ("Proposed", ser_p)):
             Y = np.array([np.interp(grid, s["tau"], s[key]) for s in sers])
@@ -194,6 +206,7 @@ def plot_simple(ser_o, ser_p, out_png, t0=-3.0, t1=18.0):
     if tj:
         axes[1].text(float(np.mean(tj)) - 0.3, axes[1].get_ylim()[1] * 0.97, "hand-over\nto J2", fontsize=8,
                      color="#b22222", ha="right", va="top")
+    axes[-1].set_xticks(np.arange(0.0, grid[-1] + 1e-9, 5.0))
     axes[-1].set_xlabel("Time after the jeep starts turning (s)", fontsize=9)
     fig.tight_layout(h_pad=0.5)
     fig.savefig(out_png)
@@ -205,6 +218,7 @@ def main(argv=None):
     ap.add_argument("--orig", nargs="+", required=True, help="原版的 log.csv（或實驗資料夾）")
     ap.add_argument("--prop", nargs="+", required=True, help="本研究的 log.csv（或實驗資料夾）")
     ap.add_argument("--post-max", type=float, default=18.0)
+    ap.add_argument("--stop-at-R", type=float, default=None, help="飛機進入這個距離（m）就結束時間窗（只看追近階段）")
     ap.add_argument("--out", default="tradeoff")
     a = ap.parse_args(argv)
     out = Path(a.out)
@@ -212,7 +226,7 @@ def main(argv=None):
     res_o, ser_o, res_p, ser_p = [], [], [], []
     for paths, res, ser in ((a.orig, res_o, ser_o), (a.prop, res_p, ser_p)):
         for p in paths:
-            r, s = run_metrics(load_log(p), modes=load_modes(p), post_max=a.post_max)
+            r, s = run_metrics(load_log(p), modes=load_modes(p), post_max=a.post_max, stop_at_R=a.stop_at_R)
             r["source"] = str(p)
             res.append(r)
             ser.append(s)
@@ -220,7 +234,8 @@ def main(argv=None):
     md = table_md(res_o, res_p)
     (out / "tradeoff_table.md").write_text(md + "\n", encoding="utf-8")
     plot(ser_o, ser_p, out / "tradeoff_timeseries.png")
-    plot_simple(ser_o, ser_p, out / "tradeoff_simple.png")
+    t_cut = min([r["window_s"] for r in res_o + res_p]) if a.stop_at_R is not None else a.post_max
+    plot_simple(ser_o, ser_p, out / "tradeoff_simple.png", t1=t_cut, mark_handover=a.stop_at_R is None)
     print(md)
 
 
