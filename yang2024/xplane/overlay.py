@@ -3,7 +3,10 @@
 畫面內容
   - 綠色十字圈：用真值投影算出的目標位置（truth）
   - 紅框：YOLO 偵測框（只有 --measure yolo 時有）
-  - 左上文字：MPC 模式（J1 / J2 / Jg，顏色不同）、計數器 n1、水平距離 R、u_psi、坡度、YOLO 狀態
+  - 左上文字（2026-12-21 精簡，只留本研究會用到的）：
+      方法（Original／Proposed）、MPC 模式（catch-up J_g／transition J_2／circling J_1）與時間、
+      距離 R 與感知範圍 R_M、偏航率命令 u_psi 與坡度、（Proposed）視線角速率與提前參考 u_ref、偵測狀態；
+      雲台飽和時才顯示雲台
 
 在獨立執行緒中執行，不拖慢 50 Hz 控制迴圈（約 8 Hz 更新）。
 ⚠️ YOLO 是截取主螢幕的 X-Plane 畫面：這個視窗一定要放在「另一個螢幕」，否則會被截進去給 YOLO 看到。
@@ -14,6 +17,41 @@ import time
 import numpy as np
 
 MODE_COLOR = {"J1": (0, 220, 0), "J2": (0, 220, 255), "Jg": (0, 0, 255), "LSM": (255, 200, 0)}  # BGR
+MODE_NAME = {"Jg": "catch-up (J_g)", "J2": "transition (J_2)", "J1": "circling (J_1)", "LSM": "LSM"}
+WINDOW_NAME = "IBVS-MPC tracking (overlay)"
+
+
+def _method_color(method):
+    if method.startswith("Proposed"):
+        return (60, 60, 255)      # 紅（BGR），和結果圖的 Proposed 同色系
+    if method.startswith("Original"):
+        return (255, 170, 60)     # 藍
+    return (255, 255, 255)
+
+
+def text_lines(s):
+    """左上要顯示的文字：[(文字, BGR 顏色, 字體大小)]。抽出來方便測試。"""
+    mode = s.get("mode", "-")
+    R, R_M = s.get("R", np.nan), s.get("R_M", np.nan)
+    method = s.get("method", "")
+    lines = []
+    if method:
+        lines.append((method, _method_color(method), 1.2))
+    lines.append((f"{MODE_NAME.get(mode, mode)}   t = {s.get('t', 0):5.1f} s", MODE_COLOR.get(mode, (255, 255, 255)), 1.0))
+    lines.append((f"R = {R:4.0f} m   (R_M = {R_M:.0f} m)",
+                  (0, 0, 255) if np.isfinite(R) and R > R_M else (255, 255, 255), 0.9))
+    lines.append((f"u_psi = {s.get('u_cmd', 0):+.3f} rad/s   bank = {s.get('roll', 0):+5.1f} deg", (255, 255, 255), 0.9))
+    if s.get("png"):
+        qdot = s.get("qdot", np.nan)
+        if s.get("w_png", 0.0) > 0.0:
+            lead = f"LOS rate = {np.degrees(qdot):+5.2f} deg/s  ->  u_ref = {s.get('u_ref', 0.0):+.3f} rad/s"
+        else:
+            lead = "lead reference off (inside R_M)" if mode != "Jg" else "lead reference: waiting for LOS rate"
+        lines.append((lead, (60, 60, 255), 0.9))
+    lines.append((s.get("vision_text", "Measurement: truth"), (0, 200, 255), 0.9))
+    if s.get("gimbal_text"):
+        lines.append((s["gimbal_text"], (0, 0, 255), 0.8))
+    return lines
 
 
 class OverlayStatus:
@@ -60,24 +98,14 @@ def draw(frame, s, cx, cy, out_size=(1280, 672)):
         cv2.putText(img, f"{s.get('conf', 0):.2f}", (x1, max(y1 - 8, 20)),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 0, 255), 2)
     # 文字
-    mode = s.get("mode", "-")
-    color = MODE_COLOR.get(mode, (255, 255, 255))
-    lines = [
-        (f"MODE: {mode}   n1 = {s.get('n1', -1)}", color, 1.4),
-        (f"t = {s.get('t', 0):5.1f} s   R = {s.get('R', np.nan):5.0f} m  (R_M {s.get('R_M', 0):.0f} m)",
-         (0, 0, 255) if s.get("R", 0) > s.get("R_M", 1e9) else (255, 255, 255), 0.9),
-        (f"u_psi = {s.get('u_cmd', 0):+.3f} rad/s   roll = {s.get('roll', 0):+5.1f} deg", (255, 255, 255), 0.9),
-        (f"s2 = ({s.get('u2', np.nan):+6.0f}, {s.get('v2', np.nan):+6.0f}) px", (255, 255, 255), 0.9),
-        (s.get("vision_text", "measure: truth"), (0, 200, 255), 0.9),
-        (s.get("gimbal_text", ""), (200, 200, 200), 0.8),
-    ]
     y = 45
-    for text, col, scale in lines:
+    for text, col, scale in text_lines(s):
         cv2.putText(img, text, (15, y), cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), 5)
         cv2.putText(img, text, (15, y), cv2.FONT_HERSHEY_SIMPLEX, scale, col, 2)
         y += int(42 * scale) + 10
-    cv2.putText(img, "green = truth projection   red = YOLO   yellow X = predicted (target lost)", (15, h - 20),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
+    legend = "green = true target (reference)   red = YOLO   yellow X = predicted (target lost)"
+    cv2.putText(img, legend, (15, h - 20), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 0), 5)
+    cv2.putText(img, legend, (15, h - 20), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
     return cv2.resize(img, out_size)
 
 
@@ -106,7 +134,7 @@ class OverlayThread:
 
     def _run(self):
         import cv2
-        name = "Yang 2024 X-Plane (overlay)"
+        name = WINDOW_NAME
         writer = None
         if self.show:
             cv2.namedWindow(name, cv2.WINDOW_NORMAL)

@@ -241,6 +241,15 @@ def plot(rec, params, path, title):
     plt.close(fig)
 
 
+def method_label(args):
+    """畫面與圖上顯示的方法名稱。"""
+    if args.controller == "lsm":
+        return "Baseline: LSM"
+    if args.controller == "p1soft":
+        return "Baseline: P1,soft (no switching)"
+    return "Proposed: IBVS-MPC + LOS-rate lead" if args.png else "Original: IBVS-MPC"
+
+
 def start_distance(xp, k, params):
     """這個起始情境應有的水平距離：paper = 論文 (−85, 0)×k_L；far = far_distance_paper×k_L。"""
     if xp["scenario"]["start"] == "far":
@@ -376,10 +385,10 @@ def main(argv=None):
           f"{'（SIYI A8 mini 跟隨模式，三軸增穩）' if follow else '（兩軸、相對機身）'}、"
           f"跟丟處理 {'開' if lost_handling else '關'}")
 
-    print(f"[Yang X-Plane] V = {V} m/s、H = {H} m、R_d = {params['R_d']:.0f} m、R_M = {params['R_M']:.0f} m、"
+    print(f"[X-Plane] V = {V} m/s、H = {H} m、R_d = {params['R_d']:.0f} m、R_M = {params['R_M']:.0f} m、"
           f"u_max = {params['u_max']:.4f} rad/s、Δt = {dt_mpc:.3f} s、f = {f:.1f} px")
     v_jeep = jeep_speed_target(xp, k)
-    print(f"[Yang X-Plane] 吉普車速度應為 {xp['scenario']['jeep_speed_paper']:.3f} × {k['k_V']:.3f} = "
+    print(f"[X-Plane] 吉普車速度應為 {xp['scenario']['jeep_speed_paper']:.3f} × {k['k_V']:.3f} = "
           f"{v_jeep:.1f} m/s（jeep_controller.py --speed）")
 
     def depth_of(v2):
@@ -489,7 +498,7 @@ def main(argv=None):
         dist_tag = f"_d{args.start_dist:g}" if args.start_dist is not None else ""
         out = output_dir(xp, f"yang_{args.controller}_{args.measure}_{xp['scenario']['start']}"
                              f"{dist_tag}{speed_tag}{'_enh' if enhanced else ''}{'_lospred' if args.los_predict else ''}{'_png' if args.png else ''}")
-    print(f"[Yang X-Plane] 紀錄存到 {out}")
+    print(f"[X-Plane] 紀錄存到 {out}")
 
     overlay = status = None
     # 預設每次都錄影（xp_params.yaml 的 loop.record_overlay），--no-record 可關掉
@@ -514,7 +523,7 @@ def main(argv=None):
             wx = pos[0] if wx is None else wx
             wy = pos[1] if wy is None else wy
         status = OverlayStatus()
-        status.update(R_M=params["R_M"])
+        status.update(R_M=params["R_M"], method=method_label(args), png=bool(args.png))
         if vision is not None:
             source = vision[1].get_debug_frame
         else:
@@ -555,7 +564,7 @@ def main(argv=None):
     tick = 1.0 / xp["loop"]["control_hz"]
     min_agl = xp["loop"]["min_agl_ratio"] * H
     link.pause(False)
-    link.message("Yang 2024 tracking: running")
+    link.message("")                 # 清掉 X-Plane 畫面上的文字（舊版會留下 "Yang 2024 tracking: running"）
     try:
         while True:
             now = clock.now()
@@ -565,7 +574,7 @@ def main(argv=None):
             last_tick = now
             st = link.read()
             if st.agl < min_agl:
-                print(f"[Yang X-Plane] 離地 {st.agl:.0f} m < {min_agl:.0f} m，暫停並結束")
+                print(f"[X-Plane] 離地 {st.agl:.0f} m < {min_agl:.0f} m，暫停並結束")
                 break
             if st.airspeed < 5.0 and now - t0 < 1.0:
                 # 剛解除暫停時 X-Plane 有時回傳空速 0：跳過這一圈，避免油門被推到全開
@@ -716,24 +725,23 @@ def main(argv=None):
 
             lost_s = now - last_meas_t
             if status is not None and mpc_tick:
-                upd = dict(t=now - t0, mode=mode, n1=n1, u_cmd=u_cmd, roll=st.roll_deg, u2=u2, v2=v2,
+                # 2026-12-21：畫面只留本研究會用到的資訊（方法、模式、距離、命令、提前參考、偵測狀態）
+                upd = dict(t=now - t0, mode=mode, u_cmd=u_cmd, roll=st.roll_deg,
                            R=math.hypot(st.jx - st.x, st.jy - st.y) if st.jeep_ok else np.nan,
                            u1_truth=ut1, v1_truth=vt1, bbox=None,
                            pred_uv=s1 if predicted else None,
-                           gimbal_text=f"gimbal: {gimbal.mode}"
-                                       f"{'  SATURATED' if ginfo.get('saturated') else ''}"
-                                       f"{'  (flipped)' if ginfo.get('flipped') else ''}")
-                lost_txt = f"  LOST {lost_s:.1f} s (predicting)" if predicted else ""
+                           u_ref=u_ref, w_png=w_png,
+                           qdot=los_dkf.predict(now)[1] if los_dkf is not None else np.nan,
+                           gimbal_text="gimbal: SATURATED" if ginfo.get("saturated") else "")
+                lost_txt = f" | lost {lost_s:.1f} s, predicting" if predicted else ""
                 if gate_reject:
-                    lost_txt += f"  REJECTED {gate_angle:.0f} deg"
+                    lost_txt += " | rejected by gate"
                 if vision is not None:
                     res, _ = vision[1].get_latest()
                     upd.update(bbox=res.bbox if res.detected else None, conf=res.confidence,
-                               vision_text=f"YOLO: {'detected' if res.detected else 'MISSED'}  "
-                                           f"{vision[1].vision_fps:.0f} Hz  age {(now - res.timestamp) * 1e3:.0f} ms"
-                                           + lost_txt)
+                               vision_text=f"YOLO: {'detected' if res.detected else 'missed'}" + lost_txt)
                 else:
-                    upd.update(vision_text=f"measure: truth{'' if meas_valid else '  OUT OF IMAGE'}" + lost_txt)
+                    upd.update(vision_text=f"Measurement: truth{'' if meas_valid else ' | out of image'}" + lost_txt)
                 status.update(**upd)
 
             # 雲台：依真實經過時間積分，再換成相機姿態送出
@@ -777,13 +785,13 @@ def main(argv=None):
                     los_truth=math.atan2(st.jy - st.y, st.jx - st.x) if st.jeep_ok else np.nan)
             clock.sleep(tick - (clock.now() - now))
     except KeyboardInterrupt:
-        print("\n[Yang X-Plane] 使用者中斷")
+        print("\n[X-Plane] 使用者中斷")
     except SystemError as exc:
         # Ctrl+C 剛好按在 IPOPT 求解中：CasADi 會包成 SystemError（2026-11-22 第 3 次基準）。其他 SystemError 照常丟出
         if "KeyboardInterrupt" not in repr(exc) and "KeyboardInterrupt" not in repr(exc.__context__) \
                 and "Function_call" not in str(exc):
             raise
-        print("\n[Yang X-Plane] 使用者中斷（Ctrl+C 時 MPC 正在求解）")
+        print("\n[X-Plane] 使用者中斷（Ctrl+C 時 MPC 正在求解）")
     finally:
         link.pause(True)
         if overlay is not None:
@@ -810,8 +818,8 @@ def main(argv=None):
                 summary["yolo_fps"] = yolo_frames / summary["duration_s"]   # YOLO 實際處理張數（yolo_hz 受 MPC 取樣上限 12.5 Hz）
             save_json(out / "summary.json", {"summary": summary, "params": params, "xp": xp})
             plot(rec, params, out / "overview.png",
-                 f"Yang 2024 in X-Plane: {args.controller}, {args.measure}, start = {xp['scenario']['start']}, "
-                 f"{'enhanced (gimbal ' + gimbal.mode + ', lost handling)' if enhanced else 'Yang original'}")
+                 f"{method_label(args)} (X-Plane, {xp['profile']}): {args.measure}, start = {xp['scenario']['start']}, "
+                 f"{'gimbal ' + gimbal.mode + ', lost handling' if enhanced else 'original gimbal'}")
             for key in ("duration_s", "loop_hz", "mpc_hz", "rmse_s2_norm_x537", "R_max_m", "time_outside_RM_s",
                         "u_sat_ratio", "psi_rate_tracking_rms", "agl_max_err_m", "roll_max_deg",
                         "elevator_std", "yolo_detect_ratio", "yolo_fps", "yolo_age_ms_mean", "yolo_err_px_rms",
@@ -821,7 +829,7 @@ def main(argv=None):
                 if summary.get(key) is None:
                     continue
                 print(f"  {key:24s} {summary[key]}")
-        print(f"[Yang X-Plane] 結束，結果在 {out}")
+        print(f"[X-Plane] 結束，結果在 {out}")
     return out
 
 
