@@ -166,6 +166,40 @@ def plot(ser_o, ser_p, out_png, t0=-5.0, t1=18.0):
     plt.close(fig)
 
 
+def plot_simple(ser_o, ser_p, out_png, t0=-3.0, t1=18.0):
+    """簡報用：只畫「目標偏離畫面中心」和「坡度」兩格，畫到 18 s（之後吉普車開到路的盡頭減速，兩者影像誤差都會跳高）。"""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    t1 = min(t1, min(float(s["tau"][-1]) for s in ser_o + ser_p))
+    grid = np.arange(t0, t1 + 1e-9, 0.1)
+    C = {"Original": "#1f77b4", "Proposed": "#d62728"}
+    panels = [("e1", "Target offset from\nimage center (px)"), ("roll", "Bank angle (°)")]
+    fig, axes = plt.subplots(2, 1, figsize=(4.6, 3.6), sharex=True, dpi=200)
+    tj = [s["t_j2"] for s in ser_p if math.isfinite(s["t_j2"])]
+    for ax, (key, ylab) in zip(axes, panels):
+        for name, sers in (("Original", ser_o), ("Proposed", ser_p)):
+            Y = np.array([np.interp(grid, s["tau"], s[key]) for s in sers])
+            ax.plot(grid, Y.mean(0), color=C[name], lw=2.0, label=name)
+        ax.axvline(0, color="#999999", lw=0.8, ls="--")
+        if tj:
+            ax.axvspan(float(np.mean(tj)), grid[-1], color="#d62728", alpha=0.07, lw=0)
+        ax.set_ylabel(ylab, fontsize=9)
+        ax.tick_params(labelsize=8.5)
+        ax.grid(alpha=0.25, lw=0.5)
+        for sp in ("top", "right"):
+            ax.spines[sp].set_visible(False)
+    axes[0].legend(fontsize=8.5, frameon=False, loc="lower right", ncol=2)
+    axes[0].text(0.3, axes[0].get_ylim()[1], "jeep turns", fontsize=8, color="#666666", va="top")
+    if tj:
+        axes[1].text(float(np.mean(tj)) - 0.3, axes[1].get_ylim()[1] * 0.97, "hand-over\nto J2", fontsize=8,
+                     color="#b22222", ha="right", va="top")
+    axes[-1].set_xlabel("Time after the jeep starts turning (s)", fontsize=9)
+    fig.tight_layout(h_pad=0.5)
+    fig.savefig(out_png)
+    plt.close(fig)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--orig", nargs="+", required=True, help="原版的 log.csv（或實驗資料夾）")
@@ -186,6 +220,7 @@ def main(argv=None):
     md = table_md(res_o, res_p)
     (out / "tradeoff_table.md").write_text(md + "\n", encoding="utf-8")
     plot(ser_o, ser_p, out / "tradeoff_timeseries.png")
+    plot_simple(ser_o, ser_p, out / "tradeoff_simple.png")
     print(md)
 
 
