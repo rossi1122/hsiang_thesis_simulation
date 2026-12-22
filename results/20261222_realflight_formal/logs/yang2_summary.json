@@ -1,0 +1,269 @@
+{
+  "summary": {
+    "duration_s": 59.9945867061615,
+    "loop_hz": 47.22092701255409,
+    "mpc_hz": 20.835213118846667,
+    "rmse_s2_px": 2869.9006304927475,
+    "rmse_s2_norm_x537": 926.8496386865035,
+    "R_max_m": 499.29682650421864,
+    "R_RM_ratio_max": 4.992968265042187,
+    "time_outside_RM_s": 35.53723406791687,
+    "t_enter_RM_s": 30.022461652755737,
+    "u_sat_ratio": 0.2528,
+    "solve_ms_mean": 3.373305518180132,
+    "solve_ms_max": 6.351899821311235,
+    "psi_rate_tracking_rms": 0.06316543338055766,
+    "elevator_std": 0.051634955918561105,
+    "agl_rms_err_m": 3.086978094725901,
+    "agl_max_err_m": 5.195838928222656,
+    "airspeed_rms_err": 0.10793297386034763,
+    "roll_max_deg": 32.84212112426758,
+    "yolo_detect_ratio": 0.6536,
+    "yolo_age_ms_mean": 42.738374900817874,
+    "yolo_hz": 18.433211816555644,
+    "yolo_err_px_rms": 9.97682769300793,
+    "yolo_err_px_max": 156.9532098760497,
+    "meas_valid_ratio": 0.5776,
+    "predicted_ratio": 0.4224,
+    "lost_max_s": 6.360453844070435,
+    "lost_episodes_over_0p5s": 11,
+    "gimbal_sat_ratio": 0.00953053300388281,
+    "cam_roll_max_deg": 0.6935296103440546,
+    "gate_reject_ratio": 0.0,
+    "gimbal_pan_rate_max_dps": 59.99999999999999,
+    "gimbal_pan_rate_rms_dps": 15.333133030475532,
+    "gimbal_tilt_rate_max_dps": 38.97059656927341,
+    "scale": {
+      "k_L": 1.2,
+      "k_V": 1.25,
+      "k_T": 0.96,
+      "k_f": 3.096403678335423
+    },
+    "profile": "realflight",
+    "controller": "switch",
+    "measure": "yolo",
+    "setup": "enhanced",
+    "gimbal_mode": "follow",
+    "lost_handling": true,
+    "truth_fov_check": true,
+    "gate": true,
+    "los_predict": false,
+    "png": false,
+    "png_K": null,
+    "png_weight": null,
+    "png_modes": null,
+    "gimbal_rate_limit_dps": 59.99999999999999,
+    "gimbal_acc_limit_dps2": 119.99999999999999,
+    "start": "far",
+    "vc_paper": 8.0,
+    "jeep_speed_target": 10.0,
+    "jeep_speed_paused_probe": 10.143976321374097,
+    "jeep_speed_run": 11.278290998177015,
+    "jeep_turn_t_s": 7.5,
+    "jeep_turn_R_m": 421.40111109709926,
+    "turn_to_RM_s": 22.522461652755737,
+    "R_start_m": 499.29682650421864,
+    "R_start_target_m": 500.0,
+    "yolo_fps": 20.26849532201404
+  },
+  "params": {
+    "V_t": 20.0,
+    "H": 120.0,
+    "R_M": 100.0,
+    "dR": 10.0,
+    "R_d": 60.0,
+    "u_max": 0.283,
+    "a_max": 0.020833333333333336,
+    "dt": 0.048,
+    "Q_s": [
+      0.05215006510416667,
+      0.20860026041666668
+    ],
+    "Q_u": 921600.0,
+    "Q_sg": [
+      0.10430013020833334,
+      0.10430013020833334
+    ],
+    "delta": 0.99,
+    "beta_1": 10000.0,
+    "beta_2": 1000.0,
+    "beta_g": 1000.0,
+    "f": 1662.7687752661222,
+    "N_p": 15,
+    "n_max": 100,
+    "a_2": 1000.0,
+    "switch_mapping": "text",
+    "cc2_on": "s2",
+    "depth_model": "geometric",
+    "depth_const": 120.0,
+    "smooth_eps": 1e-06,
+    "hinge_eps": 0.001,
+    "gimbal_lambda": [
+      0.5,
+      0.5
+    ],
+    "gimbal_tilt_range": [
+      -1.55,
+      0.17
+    ],
+    "gimbal_rate_max": 3.0,
+    "gimbal_acc_max": null,
+    "lsm_lambda": [
+      0.5208333333333334,
+      0.5208333333333334
+    ],
+    "lsm_depth": 120.0,
+    "uav_init": [
+      -102.0,
+      0.0
+    ],
+    "uav_heading_init": 1.5707963267948966,
+    "u_psi_init": 0.0,
+    "target_init": [
+      0.0,
+      0.0
+    ],
+    "target_heading_init": 0.0,
+    "image_size": [
+      1920,
+      1010
+    ],
+    "yaw_tau": 0.0,
+    "yaw_gain": 1.0,
+    "bank_in_camera": false,
+    "gravity": 9.81,
+    "ipopt_max_iter": 200,
+    "ipopt_tol": 1e-06
+  },
+  "xp": {
+    "scaling": {
+      "V_t": 20.0,
+      "H": 120.0
+    },
+    "aircraft": {
+      "fuel_kg_per_tank": 1.0,
+      "flap_ratio": null
+    },
+    "camera": {
+      "render_width": 1920,
+      "render_height": 1080,
+      "hfov_deg": 60.0,
+      "crop_top": 30,
+      "capture_height": 1010,
+      "head_pitch_bias_deg": 7.0,
+      "head_psi_sign": -1,
+      "head_phi_sign": 1
+    },
+    "gimbal": {
+      "mode": "follow",
+      "yaw_limit_deg": 160.0,
+      "pitch_limit_deg": [
+        -135.0,
+        45.0
+      ],
+      "roll_limit_deg": 30.0,
+      "rate_limit_dps": 60.0,
+      "acc_limit_dps2": 120.0
+    },
+    "gate": {
+      "enabled": true,
+      "gate_deg": 8.0,
+      "growth_deg_per_s": 3.0,
+      "gate_max_deg": 20.0,
+      "confirm_n": 6,
+      "confirm_after_s": 1.0,
+      "confirm_deg": 3.0,
+      "static_px": 5.0,
+      "static_rot_deg": 2.0
+    },
+    "lost_target": {
+      "enabled": true,
+      "truth_fov_check": true
+    },
+    "link": {
+      "host": "localhost",
+      "port": 49009,
+      "timeout_ms": 1000,
+      "jeep_index": 1
+    },
+    "loop": {
+      "control_hz": 50,
+      "max_time_s": 300,
+      "min_agl_ratio": 0.33,
+      "log_dir": "results/xplane",
+      "record_overlay": true
+    },
+    "autopilot": {
+      "bank_limit_deg": 30.0,
+      "k_phi": 0.04,
+      "k_phi_i": 0.004,
+      "k_p": 0.012,
+      "ail_limit": 0.6,
+      "k_r": 0.04,
+      "rud_limit": 0.3,
+      "theta_trim_deg": 6.0,
+      "k_h": 0.12,
+      "k_h_i": 0.006,
+      "k_hdot": 0.8,
+      "bank_pitch_comp_deg": 8.0,
+      "theta_limit_deg": [
+        -12.0,
+        15.0
+      ],
+      "K_theta": 3.0,
+      "K_q": 0.02,
+      "elev_limit": 1.0,
+      "elev_slew_per_s": 2.5,
+      "elev_lpf_tau_s": 0.08,
+      "elev_trim": 0.3,
+      "k_theta_i": 0.01,
+      "thr_trim": 0.32,
+      "k_v": 0.08,
+      "k_v_i": 0.02,
+      "thr_limit": [
+        0.0,
+        1.0
+      ]
+    },
+    "scenario": {
+      "start": "far",
+      "far_distance_paper": 416.6666666666667,
+      "jeep_speed_paper": 8.0
+    },
+    "step_test": {
+      "hold_s": 20.0,
+      "step_s": 15.0,
+      "steps_frac": [
+        0.32,
+        0.0,
+        -0.32,
+        0.0,
+        0.64,
+        0.0,
+        -0.64,
+        0.0,
+        1.0,
+        0.0,
+        -1.0,
+        0.0
+      ]
+    },
+    "los_dkf": {
+      "enabled": true,
+      "sigma_meas_deg": 0.3,
+      "q_acc": 0.08,
+      "sigma_rate0_dps": 5.0,
+      "min_updates": 5
+    },
+    "png": {
+      "K": 3.0,
+      "weight": 360000.0,
+      "modes": [
+        "Jg"
+      ],
+      "el_full_deg": 50.0,
+      "el_zero_deg": 70.0
+    },
+    "profile": "realflight"
+  }
+}
