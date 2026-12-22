@@ -152,3 +152,4 @@
    python -m yang2024.xplane.analyze_tradeoff --H 120 --V 20 --band 60 100 --stop-at-R 100 --orig ... --prop ...
    ```
 6. **簡報**：替換初步結果頁（情境頁、軌跡與數據圖、比較表、第 37 頁代價）。
+   ✅ 2026-12-22 題審簡報 V8（`docs/presentations/20261222_題審簡報V8.pptx`＋講稿）。圖與產生程式在 `results/20261222_realflight_formal/figs/`（figs.py、metrics.py），數據見 `results/20261222_realflight_formal/`。
