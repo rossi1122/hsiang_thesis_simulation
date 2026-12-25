@@ -1,0 +1,34 @@
+{
+  "results": [
+    {
+      "bank_deg": 0.0,
+      "v_detect": 20.37078094482422,
+      "stalled": false,
+      "reason": "自駕儀守不住高度（低 15 m，攻角只有 6°、油門 0.15，不是失速）",
+      "v_min_hold": 22.643266677856445,
+      "v_warn": null,
+      "alpha_at_detect": 6.023438930511475,
+      "alpha_max": 16.089832305908203,
+      "weight_kg": 26.747934341430664,
+      "flap": 0.0
+    },
+    {
+      "bank_deg": 30.0,
+      "v_detect": 20.105005264282227,
+      "stalled": false,
+      "reason": "自駕儀守不住高度（低 15 m，攻角只有 8°、油門 0.18，不是失速）",
+      "v_min_hold": 22.998077392578125,
+      "v_warn": null,
+      "alpha_at_detect": 7.838233947753906,
+      "alpha_max": 7.838233947753906,
+      "weight_kg": 26.74794578552246,
+      "flap": 0.0
+    }
+  ],
+  "verdict": "無法判斷：坡度 30° 時是自駕儀先守不住高度（不是失速），試 --ramp 0.1 或先做 step_test 調定高",
+  "fuel_kg_per_tank": 1.0,
+  "flap_ratio": null,
+  "profile": "realflight",
+  "v0": 30.0,
+  "ramp": 0.2
+}
